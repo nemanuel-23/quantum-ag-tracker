@@ -89,8 +89,8 @@ export function buildLedger(data, { activeYear, fyStart, fyLabel } = {}) {
     r.starting += num(inv.starting);
     (inv.additions || []).forEach(a => {
       const q = num(a.qty);
-      if (a.type === 'adjustment') r.adjusted += q; else r.received += q;
-      if (inY(yearOf(a.date))) r.receivedYear += q;
+      if (a.type === 'adjustment') r.adjusted += q;
+      else { r.received += q; if (inY(yearOf(a.date))) r.receivedYear += q; }
     });
   });
   deliveries.forEach(d => {
@@ -109,7 +109,8 @@ export function buildLedger(data, { activeYear, fyStart, fyLabel } = {}) {
     lines(o.products).forEach(([pid, q]) => {
       const r = ensure(pid);
       if (inY(y) || y === 'Undated') r.soldYear += q;
-      const owed = round(Math.max(0, q - num(del[pid])));
+      // A closed order (season end, cancelled remainder) owes nothing more.
+      const owed = o.closed ? 0 : round(Math.max(0, q - num(del[pid])));
       if (owed > 0) { r.owed += owed; open = true; orderOwed[o.id] = orderOwed[o.id] || {}; orderOwed[o.id][pid] = owed; }
     });
     if (open) Object.keys(orderOwed[o.id]).forEach(pid => { P[pid].openOrders += 1; });
@@ -127,7 +128,7 @@ export function buildLedger(data, { activeYear, fyStart, fyLabel } = {}) {
   orders.forEach(o => {
     Object.entries(remainingOver[o.id] || {}).forEach(([pid, over]) => {
       if (over <= 0) return;
-      const resolved = !!(o.overageResolved && o.overageResolved[pid]);
+      const resolved = !!(o.overageResolved && o.overageResolved[pid]) || !!o.closed;
       exceptions.push({
         orderId: o.id, customer: o.customer, date: o.date, productId: pid,
         ordered: num(o.products?.[pid]), delivered: num(deliveredByOrder[o.id]?.[pid]),
@@ -150,6 +151,8 @@ export function buildLedger(data, { activeYear, fyStart, fyLabel } = {}) {
     orderDelivered: id => deliveredByOrder[id] || {},
     orderOwedFor: id => orderOwed[id] || {},
     isFullyDelivered,
+    // "Open" = still work to do: has products, not closed, something left to deliver.
+    isOpen: orderId => { const o = orderById[orderId]; return !!o && !o.closed && lines(o.products).length > 0 && !!orderOwed[orderId]; },
     deliveryCount: id => (deliveriesByOrder[id] || []).length
   };
 }

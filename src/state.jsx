@@ -85,7 +85,8 @@ export function AppProvider({ backend, user, profile, children }) {
   const [activeYear, setActiveYear] = useState(() => {
     // Right after a fiscal-year rollover the new year is empty. Open on the most recent
     // year that has orders so the app doesn't look wiped; the selector switches freely.
-    const ys = getAvailableYears(data.orders, fyStart, fyLabel);
+    const archived = data.settings.archivedYears || [];
+    const ys = getAvailableYears(data.orders, fyStart, fyLabel).filter(y => !archived.includes(y));
     const cur = getFiscalYear(today(), fyStart, fyLabel);
     return data.orders.some(o => getFiscalYear(o.date, fyStart, fyLabel) === cur) ? cur : (ys.find(y => data.orders.some(o => getFiscalYear(o.date, fyStart, fyLabel) === y)) || cur);
   });

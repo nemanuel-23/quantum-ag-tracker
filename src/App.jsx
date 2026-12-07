@@ -38,7 +38,12 @@ export function Root({ backend }) {
   if (state.denied) return <Splash><div style={{ maxWidth: 360, textAlign: 'center' }}>
     <h2 style={{ fontSize: 18, marginBottom: 8 }}>Not approved yet</h2>
     <p style={{ opacity: .8, fontSize: 14 }}>{state.user.email} signed in, but isn't on the editor list. Ask Nick to add you.</p>
-    <button className="btn btn-secondary" style={{ marginTop: 16 }} onClick={async () => { await backend.signOut(); check(); }}>Use a different email</button>
+    <div className="row" style={{ justifyContent: 'center', marginTop: 16 }}>
+      <button className="btn btn-primary" onClick={() => { setState(s => ({ ...s, loading: true })); check(); }}>Check again</button>
+      <button className="btn btn-secondary" onClick={async () => { await backend.signOut(); check(); }}>Use a different email</button>
+    </div>
+    {/* What the database saw — lets Claude diagnose a mismatch from a screenshot. */}
+    <p style={{ opacity: .45, fontSize: 11, marginTop: 18, wordBreak: 'break-all' }}>db: {JSON.stringify(state.profile)}</p>
   </div></Splash>;
   return <AppProvider backend={backend} user={state.user} profile={state.profile}><Shell onSignOut={backend ? async () => { await backend.signOut(); location.reload(); } : null} /></AppProvider>;
 }

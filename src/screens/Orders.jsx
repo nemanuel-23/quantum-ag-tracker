@@ -104,13 +104,14 @@ export default function Orders({ onNavigate, navArg }) {
               {o._carried && <div className="tiny" style={{ color: 'var(--warning)', marginLeft: 28 }}>open from FY {yearOf(o.date)}</div>}</td>
             <td className="nowrap">{fmtDate(o.date)}</td>
             <td><ProductTags products={o.products} allProducts={Object.values(productsById)} max={3} /></td>
-            <td style={{ minWidth: 90 }}><div className="progress"><span style={{ width: pr * 100 + '%' }} /></div><div className="tiny muted">{done ? 'complete' : Math.round(pr * 100) + '%'}</div></td>
+            <td style={{ minWidth: 90 }}><div className="progress"><span style={{ width: pr * 100 + '%' }} /></div><div className="tiny muted">{o.closed ? 'closed' : done ? 'complete' : Math.round(pr * 100) + '%'}</div></td>
             <td><StatusBadge value={o.status} /></td>
             <td>{o.invoiced ? <span className="tag green">Yes</span> : <span className="tag">No</span>}</td>
             <td className="num"><Money v={valueOf(o)} /></td>
             <td className="right nowrap" onClick={e => e.stopPropagation()}>
               {/* item 2: deliver straight from the order row */}
-              <button className="btn btn-sm btn-success" disabled={done} onClick={() => setDeliver({ orderIds: [o.id] })}><Icon name="truck" size={14} />{done ? 'Delivered' : 'Deliver'}</button>
+              {o.closed ? <span className="tag" title={o.closedReason || ''}>Closed</span>
+                : <button className="btn btn-sm btn-success" disabled={done} onClick={() => setDeliver({ orderIds: [o.id] })}><Icon name="truck" size={14} />{done ? 'Delivered' : 'Deliver'}</button>}
             </td>
           </tr>;
         })}</tbody>
@@ -124,7 +125,7 @@ export default function Orders({ onNavigate, navArg }) {
           <input type="checkbox" checked={sel} onChange={() => toggle(o.id)} aria-label={'Select ' + o.customer} style={{ marginTop: 3 }} />
           <div className="main-col" onClick={() => setModal({ order: o })}>
             <div className="title">{o.customer}</div>
-            <div className="meta">{fmtDate(o.date)} · {money(valueOf(o))}{o.invoiced ? <span className="tag green">Invoiced</span> : <span className="tag">Not invoiced</span>}{o._carried && <span className="tag orange">earlier FY</span>}</div>
+            <div className="meta">{fmtDate(o.date)} · {money(valueOf(o))}{o.invoiced ? <span className="tag green">Invoiced</span> : <span className="tag">Not invoiced</span>}{o._carried && <span className="tag orange">earlier FY</span>}{o.closed && <span className="tag">Closed</span>}</div>
             <div className="meta"><StatusBadge value={o.status} /><div className="progress" style={{ width: 70 }}><span style={{ width: pr * 100 + '%' }} /></div><span className="tiny">{Math.round(pr * 100)}%</span></div>
             <div style={{ marginTop: 6 }}><ProductTags products={o.products} allProducts={Object.values(productsById)} max={3} /></div>
           </div>

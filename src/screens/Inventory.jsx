@@ -6,6 +6,10 @@ import { productMovements } from '../lib/ledger.js';
 import { fmt, fmtDate, num, today, matches, productDisplayName, round, lines } from '../lib/util.js';
 import { OrderModal } from './OrderModal.jsx';
 
+// "Active" = in stock, owed, or moved this fiscal year — so after a season-start count the
+// list shows what you actually have, not every product ever touched.
+const isActive = x => x.onHand || x.owed || x.soldYear || x.deliveredYear || x.receivedYear || x.returnedYear;
+
 export default function Inventory({ onNavigate }) {
   const { data, ledger, productsAZ, activeYear } = useApp();
   const [q, setQ] = useState('');
@@ -16,7 +20,7 @@ export default function Inventory({ onNavigate }) {
 
   const rows = useMemo(() => {
     let r = productsAZ.map(p => ({ ...p, ...ledger.byProduct[p.id], label: productDisplayName(p) }));
-    if (filter === 'active') r = r.filter(x => x.onHand || x.owed || x.received || x.delivered || x.starting);
+    if (filter === 'active') r = r.filter(isActive);
     if (filter === 'short') r = r.filter(x => x.available < 0);
     if (filter === 'check') r = r.filter(x => x.onHand < 0 || x.overDelivered > 0);
     if (q) r = r.filter(x => matches(x.label, q));
@@ -24,7 +28,7 @@ export default function Inventory({ onNavigate }) {
   }, [productsAZ, ledger, filter, q, s.sortKey, s.sortDir]);
   const counts = useMemo(() => {
     const all = productsAZ.map(p => ledger.byProduct[p.id] || {});
-    return { active: all.filter(x => x.onHand || x.owed || x.received || x.delivered || x.starting).length, short: all.filter(x => x.available < 0).length, check: all.filter(x => x.onHand < 0 || x.overDelivered > 0).length, all: all.length };
+    return { active: all.filter(isActive).length, short: all.filter(x => x.available < 0).length, check: all.filter(x => x.onHand < 0 || x.overDelivered > 0).length, all: all.length };
   }, [productsAZ, ledger]);
   const yl = activeYear === 'all' ? 'all yrs' : 'FY' + activeYear.slice(-2);
 

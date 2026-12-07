@@ -18,7 +18,8 @@ export default function Dashboard({ onNavigate }) {
   const [productModal, setProductModal] = useState(null);
 
   const openOrders = useMemo(() => data.orders.filter(o => lines(o.products).length && !ledger.isFullyDelivered(o.id)).sort((a, b) => (a.date || '').localeCompare(b.date || '')), [data.orders, ledger]);
-  const notInvoiced = useMemo(() => data.orders.filter(o => !o.invoiced && lines(o.products).length).sort((a, b) => (b.date || '').localeCompare(a.date || '')), [data.orders]);
+  // A closed order that never had anything delivered has nothing to bill.
+  const notInvoiced = useMemo(() => data.orders.filter(o => !o.invoiced && lines(o.products).length && !(o.closed && !Object.keys(ledger.orderDelivered(o.id)).length)).sort((a, b) => (b.date || '').localeCompare(a.date || '')), [data.orders, ledger]);
   const notInvoicedValue = notInvoiced.reduce((s, o) => s + valueOf(o), 0);
   const short = useMemo(() => Object.values(ledger.byProduct).filter(r => r.available < 0).sort((a, b) => a.available - b.available), [ledger]);
   const negOnHand = useMemo(() => Object.values(ledger.byProduct).filter(r => r.onHand < 0), [ledger]);

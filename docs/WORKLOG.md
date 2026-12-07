@@ -9,6 +9,32 @@ Claude reads the top entry at the start of each session to catch up.
 
 ---
 
+## Session 4b — 2026-12-07 (10:40) · FY2027 season reset
+
+**Done in Neon** (backup first: table `records_backup_20261207_preseason`, 240 rows)
+- Closed the 7 still-open FY2026 orders (`closed: true`, reason "FY2026 season close-out"):
+  Nick Emanuel 12/18, Brad Ferguson 5/19, Mitch Novacek 6/5, Jonathan Muehlich 7/15,
+  Lloyd Cuda 7/27, Joe Knobbe 5/1, Kreikemeier Ag 5/1. Nothing was deleted; they owe nothing now.
+- Ross Janak's undated order (o18) was dated 2026-04-06 (its delivery date) so it stays in FY2026.
+- FY2026 archived in the year picker (still under "All years" / Settings).
+- Stock set to Nick's count with one "Physical count correction — FY2027 season-start count"
+  adjustment per product (25 products); everything not counted → 0. Boron tote noted "265 + 140".
+  Script: `db/season-close-fy2026.mjs`.
+- Assumed "BW Zinc 9% 2.5 gal" = **Zinc 9% - 2.5 Gal** (`zinc9-25`, the one on past orders);
+  `ZincNine - 2.5 Gal` (zincnine-25, 95 on hand, never used) → 0.
+
+**App** (preview rebuilt): closed orders (label, close/reopen checkbox on the order),
+Not Invoiced ignores closed orders with nothing delivered, count adjustments no longer show as
+"Received", Inventory "Active" = in stock / owed / moved this year, archived years skipped when
+picking the opening year.
+
+**Still on the Dashboard (FY2026 money items, left for Nick):** delivered but not invoiced —
+Ross Janak 4/6 (265 BioCast Max tote), Brad Ferguson 7/15 (20 Amino 2.5), Brian Vech 7/27
+(152.5 Boron 2.5); over-deliveries — Tate Emanuel Defend FS +1, Dan Mensik BioCast Max 2.5 +12.5.
+Pumps/totes still out (5 pumps, 13 totes) carry over — equipment doesn't reset.
+
+---
+
 ## Session 4 — 2026-12-07 · v7.0: Neon, inventory ledger, mobile rebuild
 
 **Context:** Supabase was paused Nov 3 (export saved). Nick asked for a full review, the
@@ -70,6 +96,13 @@ every screen at both sizes with no JS errors. **Not yet verified:** live Neon si
 **State at end of session**
 - Live: **v6.0** (Supabase, paused → live site currently can't sync). Preview: **v7.0** built in `preview/index.html`, not yet pushed.
 - Deploy with `7 - Deploy v7 Preview.command`. Scripts 4/5/6 retired (4 would have rewritten `.gitignore`).
+
+**Follow-up (10:15):** Nick's first sign-in worked, but the editor check said "not approved".
+Cause: Neon didn't give the `authenticated` role access to the `auth` schema, so the identity
+lookup returned nothing. Fix (applied to the DB, mirrored in `db/neon-setup.sql`): read the
+user from the Data API's verified request claims, falling back to `auth.*` via definer wrappers.
+Simulated: Nick → editor, sees 240 records; stranger → 0. The denied screen now has "Check again"
+and shows what the DB saw.
 
 **Open items**
 - Nick: run script 7, sign in on preview (desktop + iPhone), confirm data looks right.

@@ -15,6 +15,7 @@ export function OrderModal({ order, onClose, onDeliver, presetCustomer }) {
   const [status, setStatus] = useState(order?.status || 'pending');
   const [invoiced, setInvoiced] = useState(!!order?.invoiced);
   const [notes, setNotes] = useState(order?.notes || '');
+  const [closed, setClosed] = useState(!!order?.closed);
   const [products, setProducts] = useState(() => ({ ...(order?.products || {}) }));
   const [err, setErr] = useState(null);
   const delivered = order ? ledger.orderDelivered(order.id) : {};
@@ -26,7 +27,9 @@ export function OrderModal({ order, onClose, onDeliver, presetCustomer }) {
   const save = () => {
     if (!customer) { setErr('Pick a customer'); return false; }
     if (!Object.keys(clean).length) { setErr('Add at least one product with a quantity'); return false; }
-    const patch = { customer, date, status, invoiced, notes: notes.trim() || undefined, products: clean };
+    const patch = { customer, date, status, invoiced, notes: notes.trim() || undefined, products: clean, closed: closed || undefined };
+    if (closed && !order?.closed) { patch.closedAt = today(); patch.closedReason = 'Closed manually'; }
+    if (!closed) { patch.closedAt = undefined; patch.closedReason = undefined; }
     if (invoiced && !order?.invoiced) patch.invoicedAt = today();
     if (!invoiced) patch.invoicedAt = null;
     if (isNew) addOrder(patch); else updateOrder(order.id, patch);
@@ -41,7 +44,7 @@ export function OrderModal({ order, onClose, onDeliver, presetCustomer }) {
       {!isNew && <button className="btn btn-ghost" style={{ color: 'var(--danger)' }} onClick={() => { if (confirm(`Delete ${order.customer}'s order?${ledger.deliveryCount(order.id) ? '\n\nIt has deliveries recorded — those stay, but will no longer be tied to an order.' : ''}`)) { deleteOrder(order.id); onClose(); } }}><Icon name="trash" size={15} />Delete</button>}
       <span className="spacer" />
       <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
-      {!isNew && onDeliver && !ledger.isFullyDelivered(order.id) && <button className="btn btn-success" onClick={() => { if (save()) onDeliver(order); }}><Icon name="truck" size={15} />Save & deliver</button>}
+      {!isNew && onDeliver && !closed && !ledger.isFullyDelivered(order.id) && <button className="btn btn-success" onClick={() => { if (save()) onDeliver(order); }}><Icon name="truck" size={15} />Save & deliver</button>}
       <button className="btn btn-primary" onClick={save}>{isNew ? 'Create order' : 'Save'}</button>
     </>}>
     <div className="grid2">
@@ -68,6 +71,8 @@ export function OrderModal({ order, onClose, onDeliver, presetCustomer }) {
 
     <div className="form-group" style={{ marginTop: 14 }}><label>Order notes</label>
       <textarea rows="2" value={notes} onChange={e => setNotes(e.target.value)} placeholder="Field, application timing, pricing notes…" /></div>
+    {!isNew && <label className="check" style={{ marginBottom: 10 }}><input type="checkbox" checked={closed} onChange={e => setClosed(e.target.checked)} />
+      Closed — nothing more will be delivered on this order{order?.closedReason && closed ? <span className="small muted">({order.closedReason}{order.closedAt ? ', ' + fmtDate(order.closedAt) : ''})</span> : null}</label>}
     {err && <div className="note danger">{err}</div>}
   </Modal>;
 }
