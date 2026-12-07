@@ -5,10 +5,11 @@ import { ADJUSTMENT_REASONS } from '../lib/constants.js';
 import { productMovements } from '../lib/ledger.js';
 import { fmt, fmtDate, num, today, matches, productDisplayName, round, lines } from '../lib/util.js';
 import { OrderModal } from './OrderModal.jsx';
+import { PurchaseOrdersPanel } from './PurchaseOrders.jsx';
 
 // "Active" = in stock, owed, or moved this fiscal year — so after a season-start count the
 // list shows what you actually have, not every product ever touched.
-const isActive = x => x.onHand || x.owed || x.soldYear || x.deliveredYear || x.receivedYear || x.returnedYear;
+const isActive = x => x.onHand || x.owed || x.onOrder || x.soldYear || x.deliveredYear || x.receivedYear || x.returnedYear;
 
 export default function Inventory({ onNavigate }) {
   const { data, ledger, productsAZ, activeYear } = useApp();
@@ -16,6 +17,7 @@ export default function Inventory({ onNavigate }) {
   const [filter, setFilter] = useState('active');
   const [detail, setDetail] = useState(null);
   const [receive, setReceive] = useState(null);
+  const [tab, setTab] = useState('stock');
   const s = useSort('name');
 
   const rows = useMemo(() => {
@@ -31,6 +33,7 @@ export default function Inventory({ onNavigate }) {
     return { active: all.filter(isActive).length, short: all.filter(x => x.available < 0).length, check: all.filter(x => x.onHand < 0 || x.overDelivered > 0).length, all: all.length };
   }, [productsAZ, ledger]);
   const yl = activeYear === 'all' ? 'all yrs' : 'FY' + activeYear.slice(-2);
+  const openPOs = data.purchaseOrders.filter(po => ['ordered', 'partial'].includes(ledger.poStatus(po))).length;
 
   return <div className="fade-in">
     <div className="page-header">
@@ -40,8 +43,13 @@ export default function Inventory({ onNavigate }) {
         <button className="btn btn-primary" onClick={() => setReceive({ type: 'receipt' })}><Icon name="plus" size={16} />Receive stock</button>
       </div>
     </div>
+    <div className="seg" style={{ marginBottom: 12 }}>
+      <button className={tab === 'stock' ? 'on' : ''} onClick={() => setTab('stock')}><Icon name="inventory" size={15} />Stock</button>
+      <button className={tab === 'po' ? 'on' : ''} onClick={() => setTab('po')}><Icon name="box" size={15} />Purchase orders{openPOs ? ` (${openPOs} open)` : ''}</button>
+    </div>
+    {tab === 'po' ? <PurchaseOrdersPanel /> : <>
     <div className="note" style={{ marginBottom: 14 }}>
-      <b>On hand</b> = in the shed now (received + returned − delivered) · <b>Owed</b> = still due on open orders, any year · <b>Available</b> = on hand − owed, what you can still sell.
+      <b>On hand</b> = in the shed now (received + returned − delivered) · <b>Owed</b> = still due on open orders, any year · <b>Available</b> = on hand − owed, what you can still sell · <b>On order</b> = ordered from BW, not received yet.
     </div>
     <div className="card">
       <div className="toolbar">
@@ -54,17 +62,18 @@ export default function Inventory({ onNavigate }) {
       <div className="table-wrap tall"><table className="freeze">
         <thead><tr>
           <Th label="Product" k="name" s={s} />
-          <Th label="On hand" k="onHand" s={s} className="num" /><Th label="Owed" k="owed" s={s} className="num" /><Th label="Available" k="available" s={s} className="num" />
+          <Th label="On hand" k="onHand" s={s} className="num" /><Th label="Owed" k="owed" s={s} className="num" /><Th label="Available" k="available" s={s} className="num" /><Th label="On order" k="onOrder" s={s} className="num" />
           <Th label={'Sold ' + yl} k="soldYear" s={s} className="num" /><Th label={'Deliv. ' + yl} k="deliveredYear" s={s} className="num" />
           <Th label={'Recv. ' + yl} k="receivedYear" s={s} className="num" /><Th label={'Ret. ' + yl} k="returnedYear" s={s} className="num" /><th></th>
         </tr></thead>
-        <tbody>{rows.length === 0 ? <tr><td colSpan="9"><Empty icon="inventory">No products match.</Empty></td></tr> : rows.map(r => <tr key={r.id} className="click" onClick={() => setDetail(r.id)}>
+        <tbody>{rows.length === 0 ? <tr><td colSpan="10"><Empty icon="inventory">No products match.</Empty></td></tr> : rows.map(r => <tr key={r.id} className="click" onClick={() => setDetail(r.id)}>
           <td className="first-cell"><span className="bold" style={{ color: 'var(--primary)' }}>{r.label}</span>
             {r.onHand < 0 && <div className="tiny" style={{ color: 'var(--danger)' }}>more out than ever came in</div>}
             {r.overDelivered > 0 && <div className="tiny" style={{ color: 'var(--orange)' }}>{fmt(r.overDelivered)} over-delivered</div>}</td>
           <td className={'num bold' + (r.onHand < 0 ? ' neg' : '')}>{fmt(r.onHand)}</td>
           <td className={'num' + (r.owed > 0 ? ' warn' : ' faint')}>{r.owed ? fmt(r.owed) : '—'}</td>
           <td className={'num bold ' + (r.available < 0 ? 'neg' : 'pos')}>{fmt(r.available)}</td>
+          <td className="num" style={{ color: r.onOrder ? 'var(--primary)' : undefined }}>{r.onOrder ? '+' + fmt(r.onOrder) : '—'}</td>
           <td className="num">{r.soldYear ? fmt(r.soldYear) : '—'}</td><td className="num">{r.deliveredYear ? fmt(r.deliveredYear) : '—'}</td>
           <td className="num">{r.receivedYear ? '+' + fmt(r.receivedYear) : '—'}</td><td className="num">{r.returnedYear ? '+' + fmt(r.returnedYear) : '—'}</td>
           <td className="right" onClick={e => e.stopPropagation()}><button className="btn btn-sm btn-secondary" onClick={() => setReceive({ type: 'receipt', pid: r.id })}><Icon name="plus" size={13} />Receive</button></td>
@@ -72,11 +81,12 @@ export default function Inventory({ onNavigate }) {
       </table></div>
       <div className="cards">{rows.map(r => <div key={r.id} className="lcard" onClick={() => setDetail(r.id)}>
         <div className="main-col"><div className="title" style={{ fontSize: 14.5 }}>{r.label}</div>
-          <div className="meta"><span>On hand <b style={{ color: r.onHand < 0 ? 'var(--danger)' : 'var(--text)' }}>{fmt(r.onHand)}</b></span>·<span>Owed <b>{fmt(r.owed)}</b></span></div></div>
+          <div className="meta"><span>On hand <b style={{ color: r.onHand < 0 ? 'var(--danger)' : 'var(--text)' }}>{fmt(r.onHand)}</b></span>·<span>Owed <b>{fmt(r.owed)}</b></span>{r.onOrder ? <span style={{ color: 'var(--primary)' }}>· +{fmt(r.onOrder)} on order</span> : null}</div></div>
         <div className="actions"><div className={'bold ' + (r.available < 0 ? 'neg' : 'pos')} style={{ fontSize: 18 }}>{fmt(r.available)}</div><div className="tiny muted">available</div></div>
       </div>)}</div>
     </div>
 
+    </>}
     {detail && <ProductDetailModal productId={detail} onClose={() => setDetail(null)} onNavigate={onNavigate} />}
     {receive && <ReceiveStockModal preset={receive} onClose={() => setReceive(null)} />}
   </div>;
@@ -115,7 +125,7 @@ export function ProductDetailModal({ productId, onClose, onNavigate }) {
     <div className="card pad" style={{ boxShadow: 'none', background: '#f8fafc' }}>
       <div className="row wrap" style={{ gap: 6, fontSize: 14, fontVariantNumeric: 'tabular-nums' }}>
         <Pill l="Starting" v={r.starting} />+<Pill l="Received" v={r.received} />{r.adjusted ? <>+<Pill l="Adjusted" v={r.adjusted} /></> : null}+<Pill l="Returned" v={r.returned} />−<Pill l="Delivered" v={r.delivered} />=
-        <Pill l="On hand" v={r.onHand} strong neg={r.onHand < 0} />−<Pill l="Owed" v={r.owed} />=<Pill l="Available" v={r.available} strong neg={r.available < 0} />
+        <Pill l="On hand" v={r.onHand} strong neg={r.onHand < 0} />−<Pill l="Owed" v={r.owed} />=<Pill l="Available" v={r.available} strong neg={r.available < 0} />{r.onOrder ? <><span className="muted small">· plus</span><Pill l="On order" v={r.onOrder} /></> : null}
       </div>
       {r.onHand < 0 && <div className="note danger" style={{ marginTop: 10 }}>More has been delivered than was ever received. A receipt is probably missing — check the History tab, then <b>Receive stock</b> (or record a count) for what actually came in.</div>}
       {r.overDelivered > 0 && <div className="note warn" style={{ marginTop: 10 }}>{fmt(r.overDelivered)} delivered beyond what was ordered — see the Dashboard to add it to the order or record a weigh-back.</div>}

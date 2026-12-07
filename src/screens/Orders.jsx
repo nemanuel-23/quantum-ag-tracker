@@ -24,7 +24,10 @@ export default function Orders({ onNavigate, navArg }) {
   // is still work to do, even after the fiscal year rolls over.
   const base = useMemo(() => {
     const ids = new Set(yearOrders.map(o => o.id));
-    const carried = activeYear === 'all' ? [] : data.orders.filter(o => !ids.has(o.id) && lines(o.products).length && !ledger.isFullyDelivered(o.id));
+    // …and so do earlier orders that were delivered but never invoiced (money still owed) —
+    // the Dashboard's "Not invoiced" count includes them, so this list must too.
+    const unbilled = o => !o.invoiced && Object.keys(ledger.orderDelivered(o.id)).length > 0;
+    const carried = activeYear === 'all' ? [] : data.orders.filter(o => !ids.has(o.id) && lines(o.products).length && (ledger.isOpen(o.id) || unbilled(o)));
     return [...yearOrders, ...carried.map(o => ({ ...o, _carried: true }))];
   }, [yearOrders, data.orders, ledger, activeYear]);
 
@@ -60,7 +63,7 @@ export default function Orders({ onNavigate, navArg }) {
 
   return <div className="fade-in">
     <div className="page-header">
-      <div><h2>Orders</h2><p>{yearOrders.length} in {activeYear === 'all' ? 'all years' : 'FY ' + activeYear}{base.length > yearOrders.length ? ` + ${base.length - yearOrders.length} still open from earlier` : ''}</p></div>
+      <div><h2>Orders</h2><p>{yearOrders.length} in {activeYear === 'all' ? 'all years' : 'FY ' + activeYear}{base.length > yearOrders.length ? ` + ${base.length - yearOrders.length} from earlier years still open or not invoiced` : ''}</p></div>
       <div className="page-actions">
         <div className="seg hide-sm"><button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}><Icon name="list" size={15} />List</button><button className={view === 'matrix' ? 'on' : ''} onClick={() => setView('matrix')}><Icon name="grid" size={15} />Matrix</button></div>
         <button className="btn btn-primary" onClick={() => setModal({ new: true })}><Icon name="plus" size={16} />New order</button>
@@ -101,7 +104,7 @@ export default function Orders({ onNavigate, navArg }) {
           return <tr key={o.id} className={'click' + (sel ? ' sel' : '')} onClick={() => setModal({ order: o })}>
             <td className="first-cell" onClick={e => e.stopPropagation()}><div className="cell-check"><input type="checkbox" checked={sel} onChange={() => toggle(o.id)} aria-label={'Select ' + o.customer} />
               <span className="bold ellipsis" style={{ cursor: 'pointer' }} onClick={() => setModal({ order: o })}>{o.customer}</span></div>
-              {o._carried && <div className="tiny" style={{ color: 'var(--warning)', marginLeft: 28 }}>open from FY {yearOf(o.date)}</div>}</td>
+              {o._carried && <div className="tiny" style={{ color: 'var(--warning)', marginLeft: 28 }}>FY {yearOf(o.date)} · {ledger.isOpen(o.id) ? 'still open' : 'not invoiced'}</div>}</td>
             <td className="nowrap">{fmtDate(o.date)}</td>
             <td><ProductTags products={o.products} allProducts={Object.values(productsById)} max={3} /></td>
             <td style={{ minWidth: 90 }}><div className="progress"><span style={{ width: pr * 100 + '%' }} /></div><div className="tiny muted">{o.closed ? 'closed' : done ? 'complete' : Math.round(pr * 100) + '%'}</div></td>

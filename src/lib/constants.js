@@ -1,4 +1,4 @@
-export const APP_VERSION = '7.0';
+export const APP_VERSION = '7.1';
 
 export const DEFAULT_PRODUCTS = [
   {id:"401-25",name:"401",packaging:"2.5 Gal",price:77},{id:"meltdown-25",name:"Meltdown",packaging:"2.5 Gal",price:58},{id:"meltdown-tote",name:"Meltdown",packaging:"Tote",price:55.5},
@@ -24,7 +24,8 @@ export const DEFAULT_PRODUCTS = [
   {id:"melted-manure",name:"Melted Manure",packaging:"",price:4.5},{id:"piksi",name:"PiKSi Dust",packaging:"",price:600}
 ];
 
-export const PACKAGING_OPTIONS = ['', '2.5 Gal', 'Tote'];
+export const PACKAGING_OPTIONS = ['', '2.5 Gal', 'Tote', 'Bulk', '15 Gal'];
+export const PACKAGING_SUFFIX = { '': '', '2.5 Gal': '-25', 'Tote': '-tote', 'Bulk': '-bulk', '15 Gal': '-15' };
 
 export const STATUS_OPTIONS = [
   {value:"pending",label:"Pending",cls:"status-pending"},

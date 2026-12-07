@@ -73,4 +73,24 @@ ok(A.eng.pendingKeys().length === 0, 'attachment stripping does not cause a perp
 
 // 8. History captured for every overwrite
 ok(S.history.length > 0, 'history rows recorded: ' + S.history.length);
+// 9. Regression (Dec 7): a pull followed immediately by a push must never re-upload the
+//    pre-pull value. Mirrors the app: an eager data ref + a deferred React render.
+{
+  const S2 = makeServer();
+  const seedDev = device(S2, real, 'nick'); await seedDev.eng.run(() => seedDev.eng._initial());
+  let ref = real; let rendered = real;
+  const setter = f => { const n = typeof f === 'function' ? f(ref) : f; ref = n; setTimeout(() => { rendered = n; }, 0); };
+  const P = new SyncEngine({ backend: S2.backend('phone'), getData: () => ref, setData: f => setter(d => migrate(typeof f === 'function' ? f(d) : f)), storage: memStorage(), pollMs: 1e9, debounceMs: 1 });
+  await P.run(() => P._initial());
+  // office changes an inventory row directly in the database (like the season reset SQL)
+  const k = 'inventory:amino-tote';
+  const row = S2.rows.get(k);
+  S2.rows.set(k, { ...row, data: { ...row.data, additions: [...row.data.additions, { id: 'cnt', qty: -5, type: 'adjustment' }] }, updated_at: new Date(Date.UTC(2026, 11, 7, 13)).toISOString(), updated_by: 'sql' });
+  const histBefore = S2.history.length;
+  await P.sync(); await P.sync();
+  const staleWrites = S2.history.slice(histBefore).filter(h => h.kind === 'inventory' && h.id === 'amino-tote' && !h.data.additions.some(a => a.id === 'cnt'));
+  ok(staleWrites.length === 0 && !S2.history.slice(histBefore).some(h => h.updated_by === 'phone'), 'no stale re-upload after pulling a remote change');
+  ok(ref.inventory['amino-tote'].additions.some(a => a.id === 'cnt'), 'remote change applied on the phone');
+  ok(S2.rows.get(k).data.additions.some(a => a.id === 'cnt') && S2.rows.get(k).updated_by !== 'phone', 'server still holds the remote change');
+}
 console.log(`sync tests: ${pass} passed`);

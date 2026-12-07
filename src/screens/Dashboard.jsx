@@ -4,6 +4,7 @@ import { Icon, StatusBadge, Empty, Money } from '../ui/kit.jsx';
 import { STATUS_OPTIONS } from '../lib/constants.js';
 import { fmt, fmtDate, num, productDisplayName, lines, moneyShort, round } from '../lib/util.js';
 import { OrderModal } from './OrderModal.jsx';
+import { linePrice } from '../lib/ledger.js';
 import { NewDeliveryModal } from './delivery/NewDelivery.jsx';
 import { ReturnModal } from './delivery/Returns.jsx';
 import { ProductDetailModal } from './Inventory.jsx';
@@ -31,7 +32,7 @@ export default function Dashboard({ onNavigate }) {
   const kpis = [
     { key: 'open', label: 'To Deliver', value: openOrders.length, sub: 'open orders · all years', color: 'var(--warning)' },
     { key: 'invoice', label: 'Not Invoiced', value: notInvoiced.length, sub: moneyShort(notInvoicedValue) + ' at list price', color: 'var(--purple)' },
-    { key: 'short', label: 'Products Short', value: short.length, sub: 'owed more than on hand', color: short.length ? 'var(--danger)' : 'var(--success)' },
+    { key: 'short', label: 'Products Short', value: short.length, sub: short.length ? `${short.filter(r => -r.available > r.onOrder).length} not covered by orders` : 'owed more than on hand', color: short.length ? 'var(--danger)' : 'var(--success)' },
     { key: 'pumps', label: 'Pumps Out', value: eq.held, sub: `${eq.customersHolding} customer${eq.customersHolding !== 1 ? 's' : ''} · ${fmt(eq.totesHeld)} totes`, color: eq.held ? 'var(--orange)' : 'var(--success)' },
     { key: 'sales', label: activeYear === 'all' ? 'All Sales' : `FY ${activeYear} Sales`, value: moneyShort(yearValue), sub: `${yearOrders.length} orders at list price`, color: 'var(--primary)' }
   ];
@@ -77,9 +78,10 @@ export default function Dashboard({ onNavigate }) {
 
     {drill === 'short' && <Panel title="Products short — owed more than on hand" onClose={() => setDrill(null)}>
       {short.length === 0 ? <Empty icon="check">Everything owed is on hand.</Empty> :
-        <div className="table-wrap short"><table className="freeze"><thead><tr><th>Product</th><th className="num">On hand</th><th className="num">Owed</th><th className="num">Need to order</th></tr></thead>
-          <tbody>{short.map(r => <tr key={r.id} className="click" onClick={() => setProductModal(r.id)}>
-            <td className="bold">{name(r.id)}</td><td className={'num' + (r.onHand < 0 ? ' neg' : '')}>{fmt(r.onHand)}</td><td className="num">{fmt(r.owed)}</td><td className="num neg">{fmt(-r.available)}</td></tr>)}</tbody></table></div>}
+        <div className="table-wrap short"><table className="freeze"><thead><tr><th>Product</th><th className="num">On hand</th><th className="num">Owed</th><th className="num">Short</th><th className="num">On order</th><th className="num">Still to order</th></tr></thead>
+          <tbody>{short.map(r => { const still = Math.max(0, -r.available - r.onOrder); return <tr key={r.id} className="click" onClick={() => setProductModal(r.id)}>
+            <td className="bold">{name(r.id)}</td><td className={'num' + (r.onHand < 0 ? ' neg' : '')}>{fmt(r.onHand)}</td><td className="num">{fmt(r.owed)}</td><td className="num neg">{fmt(-r.available)}</td>
+            <td className="num" style={{ color: r.onOrder ? 'var(--primary)' : undefined }}>{r.onOrder ? fmt(r.onOrder) : '—'}</td><td className={'num bold' + (still ? ' neg' : ' pos')}>{still ? fmt(still) : 'covered'}</td></tr>; })}</tbody></table></div>}
     </Panel>}
 
     {drill === 'pumps' && <Panel title="Pumps & totes on farms" onClose={() => setDrill(null)} action={<button className="btn btn-sm btn-secondary" onClick={() => onNavigate('deliveries', null, { tab: 'equipment' })}>Check equipment in →</button>}>
@@ -168,7 +170,7 @@ function SalesByProduct() {
   const { yearOrders, productsById } = useApp();
   const rows = useMemo(() => {
     const m = {};
-    yearOrders.forEach(o => lines(o.products).forEach(([pid, q]) => { m[pid] = m[pid] || { pid, qty: 0, value: 0, orders: 0 }; m[pid].qty += q; m[pid].value += q * num(productsById[pid]?.price); m[pid].orders++; }));
+    yearOrders.forEach(o => lines(o.products).forEach(([pid, q]) => { m[pid] = m[pid] || { pid, qty: 0, value: 0, orders: 0 }; m[pid].qty += q; m[pid].value += q * linePrice(o, pid, productsById); m[pid].orders++; }));
     return Object.values(m).sort((a, b) => b.value - a.value);
   }, [yearOrders, productsById]);
   const total = rows.reduce((s, r) => s + r.value, 0);

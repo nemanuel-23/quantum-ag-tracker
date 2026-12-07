@@ -23,6 +23,8 @@ between everyone signed in.
   (open orders, any year) and *Available* (on hand − owed). Tap any product to see every
   order and every stock movement with a running balance. Receive stock or record a count
   correction by typing product names.
+- **Purchase orders:** enter what you order from BW, so it shows as *On order*. Receive all or
+  part as it arrives and it moves into *On hand* / *Available*.
 - **Customers:** phone/email/notes (tap to call or text), open orders, pumps and totes out,
   amount not invoiced. Groups with totals sit at the bottom.
 

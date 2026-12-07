@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useApp } from '../state.jsx';
 import { Icon, Modal, Search, Empty, Combo } from '../ui/kit.jsx';
 import { SyncPill } from '../App.jsx';
-import { MONTHS, PACKAGING_OPTIONS, APP_VERSION } from '../lib/constants.js';
+import { MONTHS, PACKAGING_OPTIONS, PACKAGING_SUFFIX, APP_VERSION } from '../lib/constants.js';
 import { fmt, money, matches, productDisplayName, slug, num } from '../lib/util.js';
 
 export default function Settings({ onSignOut }) {
@@ -81,14 +81,14 @@ function ProductsCard() {
   return <div className="card"><div className="card-header"><h3>Products & prices</h3><button className="btn btn-sm btn-primary" onClick={() => setEdit({})}><Icon name="plus" size={14} />Add product</button></div>
     <div className="toolbar"><Search value={q} onChange={setQ} placeholder="Search products…" /></div>
     <div className="table-wrap short"><table className="freeze"><thead><tr><th>Product</th><th>Packaging</th><th className="num">Price</th><th className="num">On hand</th><th></th></tr></thead>
-      <tbody>{list.map(p => <tr key={p.id} className="click" onClick={() => setEdit(p)}><td className="first-cell bold">{p.name}</td><td>{p.packaging ? <span className={'tag ' + (p.packaging === 'Tote' ? 'purple' : 'cyan')}>{p.packaging}</span> : <span className="faint">—</span>}</td>
+      <tbody>{list.map(p => <tr key={p.id} className="click" onClick={() => setEdit(p)}><td className="first-cell bold">{p.name}</td><td>{p.packaging ? <span className={'tag ' + (p.packaging === 'Tote' ? 'purple' : p.packaging === '2.5 Gal' ? 'cyan' : '')}>{p.packaging}</span> : <span className="faint">—</span>}</td>
         <td className="num">{num(p.price) ? money(p.price) : <span className="warn">no price</span>}</td><td className="num">{fmt(ledger.byProduct[p.id]?.onHand || 0)}</td><td className="right"><Icon name="edit" size={15} /></td></tr>)}</tbody></table></div>
     {edit && <ProductModal product={edit.id ? edit : null} used={edit.id && used(edit.id)} onClose={() => setEdit(null)} onSave={saveProduct} onDelete={deleteProduct} existing={data.products} />}
   </div>;
 }
 function ProductModal({ product, onClose, onSave, onDelete, existing, used }) {
   const [name, setName] = useState(product?.name || ''); const [pack, setPack] = useState(product?.packaging || ''); const [price, setPrice] = useState(product?.price ?? '');
-  const id = product?.id || (slug(name) + (pack === 'Tote' ? '-tote' : pack === '2.5 Gal' ? '-25' : ''));
+  const id = product?.id || (slug(name) + (PACKAGING_SUFFIX[pack] ?? ''));
   const dup = !product && existing.some(p => p.id === id);
   return <Modal title={product ? 'Edit product' : 'Add product'} onClose={onClose}
     footer={<>{product && !used && <button className="btn btn-ghost" style={{ color: 'var(--danger)' }} onClick={() => { onDelete(product.id); onClose(); }}><Icon name="trash" size={15} />Delete</button>}<span className="spacer" />

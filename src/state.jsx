@@ -42,7 +42,7 @@ function restatusOrders(d, orderIds) {
 export function AppProvider({ backend, user, profile, children }) {
   const mode = backend?.kind === 'neon' ? 'neon' : 'local';
   const [data, setDataRaw] = useState(() => loadLocal(mode));
-  const dataRef = useRef(data); dataRef.current = data;
+  const dataRef = useRef(data);
   const [toast, setToast] = useState(null);
   const [sync, setSync] = useState({ status: mode === 'neon' ? 'syncing' : 'local', pending: 0 });
   const engineRef = useRef(null);
@@ -54,8 +54,14 @@ export function AppProvider({ backend, user, profile, children }) {
     toastTimer.current = setTimeout(() => setToast(null), opts.undo ? 7000 : 3200);
   }, []);
 
+  // dataRef is the single source of truth and is updated EAGERLY; React state mirrors it.
+  // (v7.0 updated it inside React's lazy updater, so the sync engine — which pushes right
+  // after applying a pull — read the pre-pull data and briefly re-uploaded stale values.)
   const setData = useCallback(updater => {
-    setDataRaw(d => { const n = typeof updater === 'function' ? updater(d) : updater; dataRef.current = n; return n; });
+    const n = typeof updater === 'function' ? updater(dataRef.current) : updater;
+    if (n === dataRef.current) return;
+    dataRef.current = n;
+    setDataRaw(n);
   }, []);
 
   // Persist locally on every change; tell the sync engine something changed.
@@ -178,6 +184,33 @@ export function AppProvider({ backend, user, profile, children }) {
         showToast(`Stock updated for ${entries.length} product${entries.length !== 1 ? 's' : ''}`);
       },
       setInventory: (pid, inv) => setData(d => ({ ...d, inventory: { ...d.inventory, [pid]: inv } })),
+
+      // ── purchase orders (stock you order from BW) ──
+      savePO: po => {
+        const d0 = dataRef.current;
+        if (po.id && d0.purchaseOrders.some(x => x.id === po.id)) { setData(d => ({ ...d, purchaseOrders: d.purchaseOrders.map(x => x.id === po.id ? { ...x, ...po } : x) })); showToast('Purchase order saved'); return po.id; }
+        const fy = getFiscalYear(po.date || today(), d0.settings.fiscalYearStart, d0.settings.fiscalYearLabel);
+        const seq = d0.purchaseOrders.filter(x => (x.number || '').startsWith('PO-' + fy)).length + 1;
+        const rec = { ...po, id: uid(), number: po.number || `PO-${fy}-${String(seq).padStart(3, '0')}`, createdAt: new Date().toISOString(), createdBy: userName || undefined };
+        setData(d => ({ ...d, purchaseOrders: [...d.purchaseOrders, rec] }));
+        showToast(rec.number + ' created — on order until received'); return rec.id;
+      },
+      deletePO: id => removeWithUndo('purchaseOrders', id, 'Purchase order'),
+      // Receiving writes ordinary stock receipts tagged with the PO, so On Hand / Available
+      // move exactly as if received by hand, and the PO's status follows automatically.
+      receivePO: (po, qtys, date, note) => {
+        const entries = Object.entries(qtys).filter(([, q]) => num(q) > 0);
+        if (!entries.length) return;
+        setData(d => {
+          const inv = { ...d.inventory };
+          entries.forEach(([pid, q]) => {
+            const cur = inv[pid] || { starting: 0, additions: [] };
+            inv[pid] = { ...cur, additions: [...(cur.additions || []), { id: uid(), date, qty: round(num(q)), type: 'receipt', poId: po.id, note: [po.number, note].filter(Boolean).join(' — '), by: userName || undefined }] };
+          });
+          return { ...d, inventory: inv };
+        });
+        showToast(`Received ${entries.length} product${entries.length !== 1 ? 's' : ''} on ${po.number} — now in stock`);
+      },
 
       addCustomer: (name, meta) => { const n = name.trim(); if (!n) return; setData(d => ({ ...ensureCustomer(d, n), customerMeta: meta ? { ...d.customerMeta, [n]: { ...(d.customerMeta[n] || {}), ...meta } } : d.customerMeta })); showToast('Customer added'); },
       setCustomerMeta: (name, meta) => setData(d => ({ ...d, customerMeta: { ...d.customerMeta, [name]: { ...(d.customerMeta[name] || {}), ...meta } } })),

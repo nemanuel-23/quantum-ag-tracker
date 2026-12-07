@@ -10,6 +10,7 @@ export const EMPTY_DATA = () => ({
   deliveries: [],
   deliveryTickets: [],
   returns: [],
+  purchaseOrders: [],
   customerMeta: {},
   settings: {
     fiscalYearStart: { month: 10, day: 1 },
@@ -39,7 +40,7 @@ export function migrate(raw) {
   if (!Array.isArray(d.customers)) d.customers = [];
   d.customers = [...new Set(d.customers.filter(Boolean).map(String))];
 
-  for (const k of ['orders', 'deliveries', 'deliveryTickets', 'returns', 'customerGroups']) if (!Array.isArray(d[k])) d[k] = [];
+  for (const k of ['orders', 'deliveries', 'deliveryTickets', 'returns', 'customerGroups', 'purchaseOrders']) if (!Array.isArray(d[k])) d[k] = [];
   if (!d.customerMeta || typeof d.customerMeta !== 'object') d.customerMeta = {};
   if (!d.inventory || typeof d.inventory !== 'object') d.inventory = {};
 
@@ -86,6 +87,7 @@ export function migrate(raw) {
     };
   });
   d.returns = d.returns.map(r => ({ ...r, products: r.products && typeof r.products === 'object' ? r.products : {} }));
+  d.purchaseOrders = d.purchaseOrders.map(po => ({ ...po, products: po.products && typeof po.products === 'object' ? po.products : {} }));
 
   // Any customer referenced anywhere must exist in the customer list.
   const names = new Set(d.customers);

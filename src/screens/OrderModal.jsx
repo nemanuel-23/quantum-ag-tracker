@@ -3,6 +3,7 @@ import { useApp } from '../state.jsx';
 import { Modal, Icon, Combo, ProductLines, StatusBadge } from '../ui/kit.jsx';
 import { STATUS_OPTIONS } from '../lib/constants.js';
 import { fmt, num, today, money, productDisplayName, round, fmtDate } from '../lib/util.js';
+import { linePrice } from '../lib/ledger.js';
 
 // New / edit order. Products are added by typing — "bio tote" ⏎ jumps straight to the
 // quantity box — instead of scrolling a 48-item grid in spreadsheet order.
@@ -21,13 +22,16 @@ export function OrderModal({ order, onClose, onDeliver, presetCustomer }) {
   const delivered = order ? ledger.orderDelivered(order.id) : {};
 
   const clean = useMemo(() => Object.fromEntries(Object.entries(products).filter(([, q]) => num(q) > 0).map(([p, q]) => [p, num(q)])), [products]);
-  const total = Object.entries(clean).reduce((s, [p, q]) => s + q * num(productsById[p]?.price), 0);
+  // Lines already on the order keep the price they were sold at; new lines take today's list price.
+  const priceOf = pid => order && num(order.products?.[pid]) > 0 ? linePrice(order, pid, productsById) : num(productsById[pid]?.price);
+  const total = Object.entries(clean).reduce((s, [p, q]) => s + q * priceOf(p), 0);
   const underDelivered = Object.entries(delivered).filter(([p, d]) => num(clean[p]) < d && num(order?.products?.[p]) >= d);
 
   const save = () => {
     if (!customer) { setErr('Pick a customer'); return false; }
     if (!Object.keys(clean).length) { setErr('Add at least one product with a quantity'); return false; }
-    const patch = { customer, date, status, invoiced, notes: notes.trim() || undefined, products: clean, closed: closed || undefined };
+    const patch = { customer, date, status, invoiced, notes: notes.trim() || undefined, products: clean, closed: closed || undefined,
+      prices: Object.fromEntries(Object.keys(clean).map(p => [p, priceOf(p)])) };
     if (closed && !order?.closed) { patch.closedAt = today(); patch.closedReason = 'Closed manually'; }
     if (!closed) { patch.closedAt = undefined; patch.closedReason = undefined; }
     if (invoiced && !order?.invoiced) patch.invoicedAt = today();
@@ -64,7 +68,7 @@ export function OrderModal({ order, onClose, onDeliver, presetCustomer }) {
       <span className="small muted">List value <b style={{ color: 'var(--text)' }}>{money(total)}</b></span>
     </div>
     <ProductLines products={productsAZ} value={products} onChange={v => { setProducts(v); setErr(null); }} meta={avail} autoFocusPicker={!isNew}
-      lineMeta={p => { const d = num(delivered[p.id]); const price = num(productsById[p.id]?.price); return <>{price ? money(price) + ' · ' + money(price * num(products[p.id])) : 'no price'}{d > 0 && <> · <span style={{ color: 'var(--success)' }}>{fmt(d)} delivered</span></>}</>; }} />
+      lineMeta={p => { const d = num(delivered[p.id]); const price = priceOf(p.id); return <>{price ? money(price) + ' · ' + money(price * num(products[p.id])) : 'no price'}{d > 0 && <> · <span style={{ color: 'var(--success)' }}>{fmt(d)} delivered</span></>}</>; }} />
     {underDelivered.length > 0 && <div className="note warn" style={{ marginTop: 10 }}>
       {underDelivered.map(([p, d]) => <div key={p}>{productDisplayName(productsById[p])}: {fmt(d)} already delivered — lowering below that will show as an over-delivery.</div>)}
     </div>}

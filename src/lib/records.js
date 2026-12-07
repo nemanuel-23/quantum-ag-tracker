@@ -9,7 +9,7 @@
 
 export const KINDS = {
   order: 'orders', delivery: 'deliveries', ticket: 'deliveryTickets', return: 'returns',
-  product: 'products', group: 'customerGroups'
+  product: 'products', group: 'customerGroups', po: 'purchaseOrders'
 };
 
 export const key = (kind, id) => kind + ':' + id;
@@ -77,6 +77,6 @@ export function applyRecords(data, recs) {
 
 // Rebuild a full data object from nothing but server records.
 export function fromRecords(recs, base) {
-  const empty = { ...base, orders: [], deliveries: [], deliveryTickets: [], returns: [], products: [], customerGroups: [], customers: [], inventory: {}, customerMeta: {} };
+  const empty = { ...base, orders: [], deliveries: [], deliveryTickets: [], returns: [], products: [], customerGroups: [], purchaseOrders: [], customers: [], inventory: {}, customerMeta: {} };
   return applyRecords(empty, recs.filter(r => !r.deleted));
 }

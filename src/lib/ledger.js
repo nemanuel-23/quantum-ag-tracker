@@ -80,9 +80,24 @@ export function buildLedger(data, { activeYear, fyStart, fyLabel } = {}) {
   const ensure = pid => (P[pid] = P[pid] || {
     id: pid, starting: 0, received: 0, adjusted: 0, returned: 0, delivered: 0, owed: 0,
     onHand: 0, available: 0, soldYear: 0, deliveredYear: 0, receivedYear: 0, returnedYear: 0,
-    openOrders: 0, overDelivered: 0
+    openOrders: 0, overDelivered: 0, onOrder: 0
   });
   products.forEach(p => ensure(p.id));
+
+  // Purchase orders: what's been received against each PO comes from the stock receipts
+  // tagged with its id (one source of truth — a PO never stores its own received totals).
+  const receivedByPo = {};                 // poId → {pid: qty}
+  Object.entries(inventory).forEach(([pid, inv]) => (inv.additions || []).forEach(a => {
+    if (a.poId) { receivedByPo[a.poId] = receivedByPo[a.poId] || {}; add(receivedByPo[a.poId], pid, num(a.qty)); }
+  }));
+  const poOutstanding = {};                // poId → {pid: still coming}
+  (data.purchaseOrders || []).forEach(po => {
+    if (po.cancelled) return;
+    lines(po.products).forEach(([pid, q]) => {
+      const left = round(q - num(receivedByPo[po.id]?.[pid]));
+      if (left > 0) { poOutstanding[po.id] = poOutstanding[po.id] || {}; poOutstanding[po.id][pid] = left; }
+    });
+  });
 
   Object.entries(inventory).forEach(([pid, inv]) => {
     const r = ensure(pid);
@@ -115,6 +130,8 @@ export function buildLedger(data, { activeYear, fyStart, fyLabel } = {}) {
     });
     if (open) Object.keys(orderOwed[o.id]).forEach(pid => { P[pid].openOrders += 1; });
   });
+
+  Object.values(poOutstanding).forEach(m => Object.entries(m).forEach(([pid, q]) => { ensure(pid).onOrder += q; }));
 
   Object.values(P).forEach(r => {
     for (const k of Object.keys(r)) if (typeof r[k] === 'number') r[k] = round(r[k]);
@@ -159,7 +176,9 @@ export function buildLedger(data, { activeYear, fyStart, fyLabel } = {}) {
 
   return {
     byProduct: P,
-    deliveredByOrder, deliveriesByOrder, orderOwed, weighBackApplied, exceptions, orphanDeliveries,
+    deliveredByOrder, deliveriesByOrder, orderOwed, weighBackApplied, exceptions, orphanDeliveries, receivedByPo, poOutstanding,
+    poReceived: id => receivedByPo[id] || {},
+    poStatus: po => po.cancelled ? 'cancelled' : !poOutstanding[po.id] ? (lines(po.products).length ? 'received' : 'draft') : receivedByPo[po.id] ? 'partial' : 'ordered',
     orderDelivered: id => deliveredByOrder[id] || {},
     orderOwedFor: id => orderOwed[id] || {},
     isFullyDelivered,
@@ -193,9 +212,12 @@ export function productMovements(data, pid) {
   return out;
 }
 
-// $ value of an order at current list prices.
+// $ value of an order. Uses the price captured on the order when it was written, so a new
+// season's price list doesn't silently re-price last year's orders; falls back to the
+// current list price for lines added before prices were captured.
+export const linePrice = (order, pid, productsById) => order?.prices?.[pid] != null ? num(order.prices[pid]) : num(productsById[pid]?.price);
 export function orderValue(order, productsById) {
-  return round(lines(order.products).reduce((s, [pid, q]) => s + q * num(productsById[pid]?.price), 0));
+  return round(lines(order.products).reduce((s, [pid, q]) => s + q * linePrice(order, pid, productsById), 0));
 }
 
 // Pumps / totes out on farms. Equipment doesn't reset at year end, so this is all-time.

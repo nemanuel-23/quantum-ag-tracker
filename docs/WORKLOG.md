@@ -9,6 +9,32 @@ Claude reads the top entry at the start of each session to catch up.
 
 ---
 
+## Session 4c — 2026-12-07 (11:40) · v7.1: purchase orders, 2027 prices, sync race fix
+
+**Data (Neon; backup table `records_backup_20261207_prices`)**
+- Every order got a `prices` snapshot at its 2026 prices, so the new list doesn't re-price history.
+- 2027 BW Fusion price list loaded: 29 existing products re-priced, 24 new (Bulk sizes, BLG/401 tote,
+  Environoc 501, Seed Treatment ×3, Ntrust tote/2.5, Manure Unlocked, Moly 10%, K ACE bulk,
+  Neutral Balance, RepleNish tote). 72 products total. Not on the 2027 list (prices left alone):
+  BioCast (non-Max), Defend PC/PS, ZincNine tote/2.5, and old unpackaged items (Sweet, NForce,
+  Ntrust, CornWorX, SoyWorX, Advance, CaBoom, SeaAmino, Respite, Fixate, Synergy, Melted Manure, PiKSi).
+- Pumps/totes zeroed: the 3 deliveries still holding equipment were marked fully returned 12/7
+  (`equipmentClosedOut: FY2026 season close-out`).
+- Marked invoiced (12/7): Ross Janak 4/6, Brad Ferguson 7/15, Brian Vech 7/27.
+
+**App v7.1**
+- **Purchase orders** (Inventory → Purchase orders): PO-2027-### numbering, supplier, expected date,
+  optional cost/unit. "On order" column; receive all or part, and receipts are tagged with the PO and
+  move into On hand / Available. Dashboard "Products short" shows On order and Still to order.
+- Fix: Dashboard "Not invoiced" counted earlier-year orders, but the Orders page hid them. Earlier-year
+  orders that are delivered and not invoiced now carry into the current year's list.
+- Fix (sync race): after a pull, the app could re-upload pre-pull values for ~0.2 s (seen at 16:51
+  when the season-reset rows bounced). Data ref is now updated eagerly. Regression test added (19 sync tests).
+- Order prices captured on save; Packaging adds Bulk and 15 Gal.
+- Tests: sync 19, ledger 153, flows 16/15, PO flow 6. All pass.
+
+---
+
 ## Session 4b — 2026-12-07 (10:40) · FY2027 season reset
 
 **Done in Neon** (backup first: table `records_backup_20261207_preseason`, 240 rows)
