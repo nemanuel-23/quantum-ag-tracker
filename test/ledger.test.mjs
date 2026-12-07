@@ -19,3 +19,20 @@ const L27 = buildLedger(data, { activeYear: '2027', fyStart: data.settings.fisca
 ok(Object.keys(L.byProduct).every(k => L.byProduct[k].onHand === L27.byProduct[k].onHand && L.byProduct[k].available === L27.byProduct[k].available), 'stock identical across fiscal years');
 ok(L27.byProduct['defend-corn'].soldYear === 0, 'FY2027 sales start at zero');
 console.log(`ledger tests: ${n} passed`);
+
+// Over-delivery flag on Inventory: cleared by a later count or by "Settled"; new ones still flag.
+{
+  const { seasonClose } = await import('../db/season-close-fy2026.mjs');
+  const { data: d } = seasonClose(data);
+  const opts = { activeYear: '2027', fyStart: d.settings.fiscalYearStart, fyLabel: d.settings.fiscalYearLabel };
+  let L2 = buildLedger(d, opts);
+  ok(!L2.byProduct['biocast-max-25'].overDelivered, '2026 over-delivery not flagged on inventory after the season count');
+  ok(L2.exceptions.some(e => e.customer === 'Dan Mensik' && !e.resolved), '…but still on the Dashboard to bill/settle');
+  const d2 = { ...d, orders: [...d.orders, { id: 'n1', customer: 'X', date: '2026-12-10', status: 'pending', products: { 'amino-25': 10 } }],
+    deliveries: [...d.deliveries, { id: 'nd1', orderId: 'n1', customer: 'X', date: '2026-12-11', products: { 'amino-25': 12 } }] };
+  L2 = buildLedger(d2, opts);
+  ok(L2.byProduct['amino-25'].overDelivered === 2, 'new over-delivery after the count is flagged');
+  const d3 = { ...d2, orders: d2.orders.map(o => o.id === 'n1' ? { ...o, overageResolved: { 'amino-25': true } } : o) };
+  ok(!buildLedger(d3, opts).byProduct['amino-25'].overDelivered, '"Settled" clears the inventory flag');
+  console.log(`ledger tests (incl. season reset): ${n} passed`);
+}

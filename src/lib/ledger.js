@@ -115,7 +115,6 @@ export function buildLedger(data, { activeYear, fyStart, fyLabel } = {}) {
     });
     if (open) Object.keys(orderOwed[o.id]).forEach(pid => { P[pid].openOrders += 1; });
   });
-  Object.values(remainingOver).forEach(m => Object.entries(m).forEach(([pid, over]) => { if (over > 0) ensure(pid).overDelivered += over; }));
 
   Object.values(P).forEach(r => {
     for (const k of Object.keys(r)) if (typeof r[k] === 'number') r[k] = round(r[k]);
@@ -136,6 +135,19 @@ export function buildLedger(data, { activeYear, fyStart, fyLabel } = {}) {
       });
     });
   });
+  // Inventory flag: only over-deliveries still unresolved AND made after the product's
+  // last count adjustment. A physical count already absorbs the stock side of anything
+  // older; the billing side stays on the Dashboard until it's settled.
+  const lastCount = {};
+  Object.entries(inventory).forEach(([pid, inv]) => (inv.additions || []).forEach(a => {
+    if (a.type === 'adjustment' && (a.date || '') > (lastCount[pid] || '')) lastCount[pid] = a.date || '';
+  }));
+  exceptions.forEach(x => {
+    const lastDel = (deliveriesByOrder[x.orderId] || []).filter(d => num(d.products?.[x.productId]) > 0).map(d => d.date || '').sort().pop() || '';
+    x.lastDelivery = lastDel;
+    if (!x.resolved && (!lastCount[x.productId] || lastDel > lastCount[x.productId])) ensure(x.productId).overDelivered = round(P[x.productId].overDelivered + x.over);
+  });
+
   // Deliveries pointing at an order that no longer exists.
   const orphanDeliveries = deliveries.filter(d => d.orderId && !orderById[d.orderId]);
 

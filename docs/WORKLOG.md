@@ -33,6 +33,11 @@ Ross Janak 4/6 (265 BioCast Max tote), Brad Ferguson 7/15 (20 Amino 2.5), Brian 
 (152.5 Boron 2.5); over-deliveries — Tate Emanuel Defend FS +1, Dan Mensik BioCast Max 2.5 +12.5.
 Pumps/totes still out (5 pumps, 13 totes) carry over — equipment doesn't reset.
 
+**Fix (11:15):** Inventory showed "12.5 over-delivered" on BioCast Max 2.5 after the reset. The
+flag counted every historical over-delivery and ignored "Settled" and later counts. Now it only
+flags over-deliveries that are unresolved and dated after the product's last count adjustment.
+The billing item stays on the Dashboard until it's settled. 4 new ledger tests (153 total).
+
 ---
 
 ## Session 4 — 2026-12-07 · v7.0: Neon, inventory ledger, mobile rebuild
