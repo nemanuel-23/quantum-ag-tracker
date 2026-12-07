@@ -5,3 +5,17 @@ _v6.0-claude-build.html
 _github-live-index.html
 _github-file-list.txt
 *.command
+
+# Local data exports (customer and order data) - never publish
+*-export-*.json
+
+# Secrets — never publish
+.env
+.env.*
+!.env.example
+# Build tooling (lives in the source folder, not the deployed site)
+node_modules/
+docs/_*
+fixtures/
+dist/
+_*.html

@@ -1,113 +1,115 @@
 # Quantum Ag Tracker — How It's Built & Deployed
 
-Reference for how the app is structured and how updates reach the live site.
-Read this before touching the deploy flow.
+Read this before touching the deploy flow. Newest changes are in `WORKLOG.md`.
 
 ---
 
-## The app in one paragraph
+## The app in one paragraph (v7)
 
-A single self-contained `index.html` (~3,000 lines): React 18 via CDN, compiled
-in the browser by Babel-standalone, no build step. All app state lives in one
-`data` object mirrored to browser `localStorage` and synced to a single Supabase
-row (`app_data`). Hosted on **GitHub Pages** at the custom domain
-**orders.quantumag.farm**.
+A React app written in `src/` and **compiled** into one self-contained HTML file with
+esbuild. There's no CDN script and no in-browser Babel any more (v6 sent 2.7 MB of Babel to
+every phone). Data lives in **Neon Postgres**, one row per record (each order, delivery,
+product, customer…) in the `records` table. The app reaches it from the browser through
+the **Neon Data API**, and **Neon Auth** signs people in with emailed 6-digit codes.
+Row-level security means only emails in `app_editors` can read or write. Every write is
+logged in `record_history`. Each device also keeps a full local copy, so the app opens
+and works offline and syncs when the signal returns.
 
-- **Repo:** `https://github.com/nemanuel-23/quantum-ag-tracker`
-- **Live:** `https://orders.quantumag.farm/` (served from repo root `index.html`)
-- **Preview:** `https://orders.quantumag.farm/preview/` (served from `preview/index.html`)
-- **Custom domain:** set by the `CNAME` file in the repo root — **never delete it.**
-
----
+- **Repo:** `https://github.com/nemanuel-23/quantum-ag-tracker` (GitHub Pages)
+- **Live:** `https://orders.quantumag.farm/` → root `index.html` (still **v6.0 on Supabase** until promoted)
+- **Preview:** `https://orders.quantumag.farm/preview/` → `preview/index.html` (**v7.0 on Neon**)
+- **Custom domain:** the `CNAME` file. **Never delete it.**
 
 ## Repo layout
 
 ```
-index.html            ← LIVE app (what the team uses)
-preview/index.html    ← PREVIEW app (staging for the next version)
-CNAME                 ← custom domain; deleting it breaks orders.quantumag.farm
-README.md
-supabase-setup.sql    ← one-time DB schema (already applied)
-docs/
-  WORKLOG.md          ← running change log (newest first)
-  DEPLOYMENT.md       ← this file
+index.html              ← LIVE app (v6.0 until v7 is promoted)
+preview/index.html      ← PREVIEW app (built output — don't edit by hand)
+CNAME                   ← custom domain
+src/                    ← v7 source (React). Edit here, then build.
+  App.jsx  state.jsx  main.jsx  config.js  styles.css
+  lib/      ledger.js (inventory math) · sync.js (Neon sync) · records.js · migrate.js · backend-neon.js
+  screens/  Dashboard · Orders · OrderModal · Deliveries · Inventory · Customers · Settings · delivery/*
+  ui/kit.jsx  shared components (modal, type-ahead picker, signature pad…)
+build/build.mjs         ← bundles src/ → dist/index.html
+db/neon-setup.sql       ← database schema + security (already applied)
+db/build-seed.mjs       ← turns a JSON backup into a one-shot SQL load
+test/                   ← sync.test.mjs, ledger.test.mjs (node), smoke.py / flows.py (browser)
+docs/                   ← this file + WORKLOG.md
 ```
+Local-only (gitignored): `.env` (database password), `*.command`, `*-export-*.json`,
+`fixtures/`, `dist/`, `node_modules/`.
 
-Local-only (gitignored, never pushed): the `*.command` scripts and the `_*.html`
-working copies.
+## Building
 
----
+```bash
+npm install                      # once
+node build/build.mjs             # → dist/index.html (talks to Neon)
+node build/build.mjs --local     # → dist/index.local.html (no server; data stays in the browser)
+cp dist/index.html preview/index.html
+node test/sync.test.mjs && node test/ledger.test.mjs
+```
+Claude normally does this and leaves the result in `preview/index.html`.
 
-## The deploy scripts (double-click, no terminal)
-
-Numbered so the order is obvious. Each prints what it's doing and pauses at the end.
+## Deploying (double-click scripts, no terminal)
 
 | Script | Purpose | Changes GitHub? |
-|--------|---------|-----------------|
-| `1 - Check GitHub First.command` | Read-only status: history, CNAME, divergence | No |
-| `2 - Publish Update.command` | Push root `index.html` straight to live | Yes (live) |
-| `3 - Export GitHub Version.command` | Pull GitHub's current files down to compare | No |
-| `4 - Deploy Preview.command` | Publish `preview/index.html`, leave live alone | Yes (preview only) |
-| `5 - Fix and Deploy Preview.command` | Same as 4 but recovers from a rejected push | Yes (preview only) |
+|---|---|---|
+| `1 - Check GitHub First.command` | Read-only status | No |
+| `7 - Deploy v7 Preview.command` | Publish `preview/` + `src/` + `docs/` | Yes (preview only) |
+| `2 - Publish Update.command` | Push root `index.html` to live | Yes (live) |
+| `4`, `5`, `6` | **Retired** (v6-era). They now just print a notice. | — |
 
-**None of them force-push.** If GitHub has commits the local repo doesn't, the
-push is rejected and the script stops rather than overwrite anything.
+Script 7 refuses to run if GitHub has commits you don't, if `CNAME` is missing, or if
+anything that looks like a database password is about to be committed. **None of the
+scripts force-push.**
 
-### Typical flow now
-1. Claude edits the app and leaves the new build in `_v6.0-claude-build.html` (or
-   directly in `preview/index.html`).
-2. You double-click **`4`** (or **`5`** if a push was just rejected) to publish preview.
-3. You test at `/preview/`.
-4. When approved, promote preview → live (promote script provided at that point).
+Promoting v7 to live (when approved): copy `preview/index.html` over the root
+`index.html`, then run `2`. A promote script will be provided at that point.
 
-### The old way (retired)
-Previously: copy the whole `index.html` and paste it into the GitHub web editor.
-No diff, no undo, easy to truncate. The scripts replace this.
+## Neon
 
----
+| | |
+|---|---|
+| Project | `dark-fog-21338904` (org `org-wild-band-26785814`, region us-east-2) |
+| Branch | `production` (`br-falling-fog-be1mcag8`), database `neondb` |
+| Auth URL | `https://ep-royal-poetry-bet61jvd.neonauth.c-9.us-east-2.aws.neon.tech/neondb/auth` |
+| Data API | `https://ep-royal-poetry-bet61jvd.apirest.c-9.us-east-2.aws.neon.tech/neondb/rest/v1` |
+| Secrets | `.env`. `DATABASE_URL` has the owner password: **never** put it in `src/` or any HTML. |
 
-## Auth — the magic-link quirk (important)
+- **Who can sign in:** rows in `app_editors` (email + display name). Anyone else who
+  signs in sees "Not approved yet". Add someone with SQL in the Neon console:
+  `insert into app_editors (email, display_name) values ('x@y.com','Name');`
+- **Trusted origin:** `https://orders.quantumag.farm` (Auth) and CORS on the Data API.
+  Opening the app from another address (e.g. a `file://` copy) can't sign in. Use `?local`
+  for an offline sandbox instead.
+- **History / undo:** every insert/update is copied into `record_history` with who and when.
+  Deletes are tombstones (`deleted = true`), never hard deletes.
+- **Photos:** stored in the `attachments` table (compressed ~100 KB JPEGs) and loaded only
+  when a ticket is opened. Videos stay on the device that recorded them.
+- **Backups:** Settings → *Download backup (JSON)*. Neon also keeps point-in-time history
+  (6 h on the free plan). Restore via Settings → *Restore from backup*.
 
-Login uses Supabase magic links. `emailRedirectTo` is **hardcoded** to
-`https://orders.quantumag.farm` (root), so a magic link **always lands on the live
-site**, never on `/preview/` or a local `file://`.
+## Auth — how sign-in works now
 
-**Why preview login still works:** Supabase stores the session in `localStorage`,
-which is shared across all paths on the same domain. So:
-
-1. Open the magic-link email **in the same browser** you'll test with.
-2. Clicking it signs you in on the live site.
-3. Then just change the URL to `/preview/` — you're already signed in.
-
-**Consequences:**
-- You cannot log in from a `file://` copy on your desktop. Test via `/preview/`.
-- Open the email link on the **same device/browser** as your testing.
-- To make preview's magic link return to `/preview/` directly, `emailRedirectTo`
-  would need to be dynamic (`window.location.origin + pathname`) **and** the URL
-  allowlisted in Supabase → Authentication → URL Configuration. Not done — the
-  shared-session trick is simpler for a temporary preview.
-
----
+Enter email → Neon emails a 6-digit code → type it in. No magic link, so it works inside
+a home-screen app on a phone and on `/preview/` directly. The v6 "sign in on live first"
+dance is gone. Sessions last until you sign out.
+If Safari ever refuses the sign-in cookie (cross-site), the app falls back to a stored
+session token automatically.
 
 ## Data & safety
 
-- **One shared database.** Live and preview both read/write the same Supabase
-  row. Testing in preview is **not** isolated from live data.
-- **Back up before serious testing:** live site → Settings → **Export Data (JSON)**.
-  Restore via Settings → Import.
-- The Supabase URL and anon key are in `index.html`. That's expected — the anon
-  key is public by design; row-level security governs access.
-- Photo/video attachments on deliveries are stored **locally only**; they're
-  stripped before the Supabase push (too large). Notes and signatures do sync.
-
----
+- Live (v6) still reads/writes the **paused Supabase** project. Preview (v7) uses **Neon**.
+  The two are separate databases. Neon was loaded from the Nov 3, 2026 Supabase export.
+- Every device keeps a local copy and a queue of unsent changes, so working offline is safe.
+- Two people editing **different** records never collide. If both edit the **same** record
+  at once, the later save wins and the other person gets a notice. The earlier version is
+  still in `record_history`.
 
 ## Git recovery notes
 
-- Local `main` is now a true continuation of `origin/main` — normal `push`/`pull`.
-- If a script reports a **stale lock** (`.git/HEAD.lock` etc.), it's from an
-  interrupted git run; the scripts clear these automatically when no git process
-  is active.
-- If a push is ever **rejected (non-fast-forward)**, GitHub has something local
-  doesn't. Run `1 - Check GitHub First` and send Claude the output. **Do not
-  force-push** — the CNAME and history live only on GitHub.
+- Local `main` is a true continuation of `origin/main`: normal `push`/`pull`.
+- Stale `.git/*.lock` files from an interrupted run are cleared by the scripts.
+- Push rejected (non-fast-forward)? Run `1 - Check GitHub First` and send Claude the output.
+  **Do not force-push.**

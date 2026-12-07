@@ -9,6 +9,76 @@ Claude reads the top entry at the start of each session to catch up.
 
 ---
 
+## Session 4 — 2026-12-07 · v7.0: Neon, inventory ledger, mobile rebuild
+
+**Context:** Supabase was paused Nov 3 (export saved). Nick asked for a full review, the
+14 feature requests (all of which had already shipped in v6.0), mobile optimization, and
+a move to Neon.
+
+**Backend: Supabase → Neon** (project `dark-fog-21338904`, branch `production`)
+- Provisioned Neon Auth (email OTP; trusted origin orders.quantumag.farm) and Data API
+  (CORS orders.quantumag.farm). Tables: `records` (one row per order/delivery/product/…),
+  `record_history` (trigger-logged every change), `attachments` (photos), `app_editors`
+  (who may sign in). RLS: editors only, with no hard deletes from the app. SQL in `db/neon-setup.sql`.
+- Loaded the Nov 3 export: 240 records (38 orders, 34 deliveries, 29 tickets, 4 returns,
+  48 products, 56 customers, 28 inventory rows). Counts verified against the export.
+- Connection strings are in the gitignored `.env`. The app ships only the public Auth and Data URLs.
+
+**Architecture**
+- `src/` + esbuild → one 349 KB `index.html` (v6: 228 KB + 2.7 MB in-browser Babel + CDN React/Supabase).
+- Sync: record-level diff + push (debounced) and incremental pull (30 s while visible, on
+  focus, on reconnect). Offline edits are queued in localStorage. Same-record conflicts:
+  local wins and the user gets a notice. 16 two-device tests in `test/sync.test.mjs`.
+- Own ~80-line Better Auth client instead of `@neon/auth` (the SDK added 600 KB of zod etc.).
+
+**Inventory (the "Defend totals" complaint)**
+- Root causes found in data: Defend FC/FS each had **8 (4/13) + 6 "Bulk addition" (4/17)**
+  received. The same +6 on 4/17 also hit Defend PC/PS and BioBoost Corn/Soy, which looks
+  like one mistaken bulk entry. Defend FS also had 1 delivered on Tate's order after it was
+  removed from that order, **and** 1 on the Webster Ag order.
+- v6's Available was year-scoped and mixed "sold" with "on the shelf". After the Oct 1 rollover
+  it opened on an empty FY2027. v7 uses an all-time physical ledger: On hand / Owed /
+  Available, plus a per-product audit trail with a running balance, a flag on suspicious
+  bulk entries, and count corrections. 149 assertions in `test/ledger.test.mjs`.
+- Data issues now visible in-app: BioCast Max 2.5 (−107.5 on hand) and Boron 7% 2.5 (−102.5)
+  have more delivered than ever received (missing receipts). Dan Mensik BioCast Max 2.5
+  is +12.5 over-delivered.
+
+**Features / fixes (the 14 requests, re-verified in a real browser)**
+- Frozen col 1 was freezing the **checkbox** column on Orders. Now customer + checkbox; verified by scroll test.
+- Deliver: one customer/group flow that lists every open order (pre-checked). Over-delivery
+  can be flagged *or* added to the order to invoice. Extras are written onto the order. Notes. **Drawn
+  signatures** (finger/mouse) + delivered-by defaulting to the signed-in user. Photos compressed
+  and synced. Ticket shown immediately with print + share/text.
+- Deliveries can now be **edited/deleted** (with undo); v6 had no way to fix a bad delivery.
+- Returns: link to order (clears over-delivery), one-tap fill from the Dashboard, printable ticket.
+- Bulk invoice records the invoice date. "Deliver together" from a bulk selection.
+- Type-ahead product picker everywhere (orders, deliveries, returns, receiving).
+- Customers: phone/2nd phone/email/address/notes, tap-to-call/text, open orders, pumps/totes,
+  $ not invoiced. Groups at the bottom with totals.
+- Dashboard: actionable *Needs attention* panel (over-deliveries, negative stock, overdue pumps),
+  sales by product, status rows link to filtered Orders. Open orders from earlier fiscal years stay visible.
+- Mobile: bottom tab bar with a centre Deliver button, card lists, full-height sheets, 16px inputs
+  (no iOS zoom), home-screen install, hash routing so the phone Back button works.
+- Local-date fix: `today()` used UTC, so evening entries got tomorrow's date.
+
+**Verification:** `node test/sync.test.mjs` (16), `node test/ledger.test.mjs` (149),
+`python3 test/flows.py` (16 desktop / 15 phone end-to-end workflows on real data), smoke test of
+every screen at both sizes with no JS errors. **Not yet verified:** live Neon sign-in and sync
+(Claude's sandbox can't reach Neon). Needs Nick's first sign-in on preview, including iPhone Safari.
+
+**State at end of session**
+- Live: **v6.0** (Supabase, paused → live site currently can't sync). Preview: **v7.0** built in `preview/index.html`, not yet pushed.
+- Deploy with `7 - Deploy v7 Preview.command`. Scripts 4/5/6 retired (4 would have rewritten `.gitignore`).
+
+**Open items**
+- Nick: run script 7, sign in on preview (desktop + iPhone), confirm data looks right.
+- Decide the 4/17 "+6 bulk addition" entries (real shipment or mistake). Fix with Inventory → product → History.
+- Enter missing receipts for BioCast Max 2.5 / Boron 7% 2.5.
+- Then: promote v7 to live, and retire the Supabase project.
+
+---
+
 ## Session 3 — 2026-07-21 · Promote v6.0 to LIVE
 
 **What changed**
