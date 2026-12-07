@@ -21,7 +21,7 @@ export default function Inventory({ onNavigate }) {
   const s = useSort('name');
 
   const rows = useMemo(() => {
-    let r = productsAZ.map(p => ({ ...p, ...ledger.byProduct[p.id], label: productDisplayName(p) }));
+    let r = productsAZ.map(p => ({ ...p, ...ledger.byProduct[p.id], label: productDisplayName(p) })).filter(x => !x.archived || x.onHand || x.owed || x.onOrder);
     if (filter === 'active') r = r.filter(isActive);
     if (filter === 'short') r = r.filter(x => x.available < 0);
     if (filter === 'check') r = r.filter(x => x.onHand < 0 || x.overDelivered > 0);
@@ -29,7 +29,7 @@ export default function Inventory({ onNavigate }) {
     return s.sort(r, (x, k) => k === 'name' ? x.label : num(x[k]));
   }, [productsAZ, ledger, filter, q, s.sortKey, s.sortDir]);
   const counts = useMemo(() => {
-    const all = productsAZ.map(p => ledger.byProduct[p.id] || {});
+    const all = productsAZ.filter(p => !p.archived).map(p => ledger.byProduct[p.id] || {});
     return { active: all.filter(isActive).length, short: all.filter(x => x.available < 0).length, check: all.filter(x => x.onHand < 0 || x.overDelivered > 0).length, all: all.length };
   }, [productsAZ, ledger]);
   const yl = activeYear === 'all' ? 'all yrs' : 'FY' + activeYear.slice(-2);

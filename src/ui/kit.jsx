@@ -158,7 +158,7 @@ export function ProductLines({ products, value, onChange, meta, lineMeta, placeh
   const qtyRefs = useRef({});
   const [focusPid, setFocusPid] = useState(null);
   const chosen = useMemo(() => products.filter(p => value[p.id] !== undefined).sort((a, b) => productDisplayName(a).localeCompare(productDisplayName(b))), [products, value]);
-  const pool = useMemo(() => products.filter(p => value[p.id] === undefined), [products, value]);
+  const pool = useMemo(() => products.filter(p => value[p.id] === undefined && !p.archived), [products, value]);  // archived: kept for history, not offered
   useEffect(() => { if (focusPid && qtyRefs.current[focusPid]) { qtyRefs.current[focusPid].focus(); setFocusPid(null); } }, [focusPid, chosen]);
   const set = (pid, v) => onChange({ ...value, [pid]: v });
   const remove = pid => { const n = { ...value }; delete n[pid]; onChange(n); };

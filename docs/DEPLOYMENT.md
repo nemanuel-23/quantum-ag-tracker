@@ -57,6 +57,7 @@ Claude normally does this and leaves the result in `preview/index.html`.
 |---|---|---|
 | `1 - Check GitHub First.command` | Read-only status | No |
 | `7 - Deploy v7 Preview.command` | Publish `preview/` + `src/` + `docs/` | Yes (preview only) |
+| `8 - Go Live v7.command` | Tag old live `v6.0-final`, copy `preview/index.html` → `index.html`, push | Yes (live) |
 | `2 - Publish Update.command` | Push root `index.html` to live | Yes (live) |
 | `4`, `5`, `6` | **Retired** (v6-era). They now just print a notice. | — |
 
@@ -64,8 +65,10 @@ Script 7 refuses to run if GitHub has commits you don't, if `CNAME` is missing, 
 anything that looks like a database password is about to be committed. **None of the
 scripts force-push.**
 
-Promoting v7 to live (when approved): copy `preview/index.html` over the root
-`index.html`, then run `2`. A promote script will be provided at that point.
+Promoting v7 to live: run `8`. It saves the current live page as git tag `v6.0-final`
+first, so rollback is `git checkout v6.0-final -- index.html` + commit + push.
+After go-live, the routine is: Claude rebuilds → `7` publishes preview → check it →
+`8` copies preview to live.
 
 ## Neon
 

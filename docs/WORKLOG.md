@@ -9,6 +9,28 @@ Claude reads the top entry at the start of each session to catch up.
 
 ---
 
+## Session 4d — 2026-12-07 · Archive 13 old products, go-live script
+
+**Data (Neon; backup table `records_backup_20261207_archive`)**
+- Archived 13 unpackaged pre-2027 products (Sweet, NForce, Ntrust, CornWorX, SoyWorX, Advance,
+  CaBoom, SeaAmino, Respite, Fixate, Synergy, Melted Manure, PiKSi Dust): `archived: true`,
+  `archivedAt: 2026-12-07`. None had orders, deliveries or stock. 59 active products remain.
+
+**App (v7.1 build refreshed)**
+- Archived products are hidden from every product picker (orders, deliveries, returns, receiving,
+  POs) and from the Inventory list unless they still have stock, owed or on-order quantity.
+- Settings → Products: "Show archived (n)" toggle, Archived tag, Archive/Restore button in the
+  product editor. Saving a product now keeps any extra fields it already had.
+- Tests: ledger 153, sync 19, flows 16 desktop / 15 phone, PO flow — all pass.
+
+**Go-live**
+- New `8 - Go Live v7.command`: checks the build (v7, size, no secrets), fast-forward sync, CNAME
+  guard, tags current live as `v6.0-final` (rollback point), copies `preview/index.html` →
+  `index.html`, commits, pushes (no force). Preview URL keeps working.
+- After go-live: Supabase project for this app can be deleted once Nick confirms v7 is good.
+
+---
+
 ## Session 4c — 2026-12-07 (11:40) · v7.1: purchase orders, 2027 prices, sync race fix
 
 **Data (Neon; backup table `records_backup_20261207_prices`)**

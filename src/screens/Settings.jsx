@@ -76,12 +76,14 @@ function ProductsCard() {
   const { data, ledger, saveProduct, deleteProduct } = useApp();
   const [q, setQ] = useState('');
   const [edit, setEdit] = useState(null);
-  const list = useMemo(() => [...data.products].filter(p => matches(productDisplayName(p), q)).sort((a, b) => productDisplayName(a).localeCompare(productDisplayName(b))), [data.products, q]);
+  const [showArch, setShowArch] = useState(false);
+  const archCount = data.products.filter(p => p.archived).length;
+  const list = useMemo(() => [...data.products].filter(p => (showArch || !p.archived) && matches(productDisplayName(p), q)).sort((a, b) => productDisplayName(a).localeCompare(productDisplayName(b))), [data.products, q, showArch]);
   const used = id => data.orders.some(o => num(o.products?.[id]) > 0) || data.deliveries.some(d => num(d.products?.[id]) > 0) || (data.inventory[id]?.additions || []).length;
   return <div className="card"><div className="card-header"><h3>Products & prices</h3><button className="btn btn-sm btn-primary" onClick={() => setEdit({})}><Icon name="plus" size={14} />Add product</button></div>
-    <div className="toolbar"><Search value={q} onChange={setQ} placeholder="Search products…" /></div>
+    <div className="toolbar"><Search value={q} onChange={setQ} placeholder="Search products…" />{archCount > 0 && <label className="check small"><input type="checkbox" checked={showArch} onChange={e => setShowArch(e.target.checked)} />Show archived ({archCount})</label>}</div>
     <div className="table-wrap short"><table className="freeze"><thead><tr><th>Product</th><th>Packaging</th><th className="num">Price</th><th className="num">On hand</th><th></th></tr></thead>
-      <tbody>{list.map(p => <tr key={p.id} className="click" onClick={() => setEdit(p)}><td className="first-cell bold">{p.name}</td><td>{p.packaging ? <span className={'tag ' + (p.packaging === 'Tote' ? 'purple' : p.packaging === '2.5 Gal' ? 'cyan' : '')}>{p.packaging}</span> : <span className="faint">—</span>}</td>
+      <tbody>{list.map(p => <tr key={p.id} className="click" onClick={() => setEdit(p)} style={p.archived ? { opacity: .55 } : undefined}><td className="first-cell bold">{p.name}{p.archived && <span className="tag" style={{ marginLeft: 6 }}>Archived</span>}</td><td>{p.packaging ? <span className={'tag ' + (p.packaging === 'Tote' ? 'purple' : p.packaging === '2.5 Gal' ? 'cyan' : '')}>{p.packaging}</span> : <span className="faint">—</span>}</td>
         <td className="num">{num(p.price) ? money(p.price) : <span className="warn">no price</span>}</td><td className="num">{fmt(ledger.byProduct[p.id]?.onHand || 0)}</td><td className="right"><Icon name="edit" size={15} /></td></tr>)}</tbody></table></div>
     {edit && <ProductModal product={edit.id ? edit : null} used={edit.id && used(edit.id)} onClose={() => setEdit(null)} onSave={saveProduct} onDelete={deleteProduct} existing={data.products} />}
   </div>;
@@ -91,8 +93,9 @@ function ProductModal({ product, onClose, onSave, onDelete, existing, used }) {
   const id = product?.id || (slug(name) + (PACKAGING_SUFFIX[pack] ?? ''));
   const dup = !product && existing.some(p => p.id === id);
   return <Modal title={product ? 'Edit product' : 'Add product'} onClose={onClose}
-    footer={<>{product && !used && <button className="btn btn-ghost" style={{ color: 'var(--danger)' }} onClick={() => { onDelete(product.id); onClose(); }}><Icon name="trash" size={15} />Delete</button>}<span className="spacer" />
-      <button className="btn btn-secondary" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!name.trim() || dup} onClick={() => { onSave({ id, name: name.trim(), packaging: pack, price: num(price) }); onClose(); }}>Save</button></>}>
+    footer={<>{product && <button className="btn btn-ghost" title={product.archived ? 'Offer this product again' : 'Hide from pickers; history keeps it'} onClick={() => { onSave({ ...product, archived: !product.archived || undefined, archivedAt: product.archived ? undefined : new Date().toISOString().slice(0, 10) }); onClose(); }}><Icon name="archive" size={15} />{product.archived ? 'Restore' : 'Archive'}</button>}
+      {product && !used && <button className="btn btn-ghost" style={{ color: 'var(--danger)' }} onClick={() => { onDelete(product.id); onClose(); }}><Icon name="trash" size={15} />Delete</button>}<span className="spacer" />
+      <button className="btn btn-secondary" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!name.trim() || dup} onClick={() => { onSave({ ...(product || {}), id, name: name.trim(), packaging: pack, price: num(price) }); onClose(); }}>Save</button></>}>
     <div className="form-group"><label>Name</label><input value={name} onChange={e => setName(e.target.value)} autoFocus /></div>
     <div className="grid2 keep"><div className="form-group"><label>Packaging</label><select value={pack} onChange={e => setPack(e.target.value)}>{PACKAGING_OPTIONS.map(o => <option key={o} value={o}>{o || 'None'}</option>)}</select></div>
       <div className="form-group"><label>Price per unit ($)</label><input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} /></div></div>
