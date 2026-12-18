@@ -76,9 +76,9 @@ export default function Dashboard({ onNavigate }) {
           </tr>; })}</tbody></table></div>}
     </Panel>}
 
-    {drill === 'short' && <Panel title="Products short — owed more than on hand" onClose={() => setDrill(null)}>
+    {drill === 'short' && <Panel title="Products short — customer orders exceed what's on hand" onClose={() => setDrill(null)}>
       {short.length === 0 ? <Empty icon="check">Everything owed is on hand.</Empty> :
-        <div className="table-wrap short"><table className="freeze"><thead><tr><th>Product</th><th className="num">On hand</th><th className="num">Owed</th><th className="num">Short</th><th className="num">On order</th><th className="num">Still to order</th></tr></thead>
+        <div className="table-wrap short"><table className="freeze"><thead><tr><th>Product</th><th className="num">On hand</th><th className="num">Cust. orders</th><th className="num">Short</th><th className="num">On PO</th><th className="num">Still to order</th></tr></thead>
           <tbody>{short.map(r => { const still = Math.max(0, -r.available - r.onOrder); return <tr key={r.id} className="click" onClick={() => setProductModal(r.id)}>
             <td className="bold">{name(r.id)}</td><td className={'num' + (r.onHand < 0 ? ' neg' : '')}>{fmt(r.onHand)}</td><td className="num">{fmt(r.owed)}</td><td className="num neg">{fmt(-r.available)}</td>
             <td className="num" style={{ color: r.onOrder ? 'var(--primary)' : undefined }}>{r.onOrder ? fmt(r.onOrder) : '—'}</td><td className={'num bold' + (still ? ' neg' : ' pos')}>{still ? fmt(still) : 'covered'}</td></tr>; })}</tbody></table></div>}

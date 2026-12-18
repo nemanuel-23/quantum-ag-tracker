@@ -23,8 +23,14 @@ Claude reads the top entry at the start of each session to catch up.
   house from leftover stock, pooled into one ≥100 gal partial if gallons must be bought. Jugs/units shown as shortages
   (2.5-gal jugs also as a jug count). Settings: tote size, min partial, "top off partials from leftover stock"
   (stored on the device). Buttons: **Copy list**, **Create PO from plan** (opens the normal PO form pre-filled).
+- Tote breakdowns: on Inventory → Stock and the Order planner, every tote product's numbers carry the totes underneath
+  (On hand 405 → "1 full + 140"; Cust. orders 1,070 → "3 full + 250 + 25 in-house" using the real per-customer/group pieces;
+  On PO 1,590 → "6 full"; negative Available → "short …"). Planner Order column explains itself ("2 full + 250").
+- Planner Jugs & units rows now open a customer breakdown (qty + jugs per customer/group), like the Totes rows.
+- Renamed: **Owed → Cust. orders** (what customers ordered and you still owe them) and **On order → On PO** (ordered from BW,
+  not received) on Inventory, the product detail, Dashboard "Products short" and the PO screens; PO status "On order" → "Ordered".
 - `POModal` exported and takes an optional `prefill`; `AppContext` exported (tests).
-- Tests: `npm run test:planner` — planner math 19, planner + screen render on the Dec 18 scenario 18. Existing
+- Tests: `npm run test:planner` — planner math 19, planner + Stock/Planner screen render on the Dec 18 scenario 25. Existing
   sync/ledger suites need `fixtures/data.json`, which isn't on this machine, so they were not re-run.
 
 **Open items**

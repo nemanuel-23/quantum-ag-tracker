@@ -4,13 +4,13 @@ import { Icon, Modal, Empty, ProductLines, QtyInput, ProductTags, Money } from '
 import { fmt, fmtDate, num, today, lines, productDisplayName, round, money } from '../lib/util.js';
 
 const STATUS = {
-  draft: { label: 'Draft', cls: 'tag' }, ordered: { label: 'On order', cls: 'tag blue' }, partial: { label: 'Partly received', cls: 'tag orange' },
+  draft: { label: 'Draft', cls: 'tag' }, ordered: { label: 'Ordered', cls: 'tag blue' }, partial: { label: 'Partly received', cls: 'tag orange' },
   received: { label: 'Received', cls: 'tag green' }, cancelled: { label: 'Cancelled', cls: 'tag' }
 };
 export const POStatus = ({ s }) => <span className={STATUS[s]?.cls || 'tag'}>{STATUS[s]?.label || s}</span>;
 
 // ── PURCHASE ORDERS — stock ordered from BW ──
-// Ordered quantities show as "On order" on Inventory but do NOT count as available until
+// Ordered quantities show as "On PO" on Inventory but do NOT count as available until
 // they're received. Receiving (all at once or as trucks arrive) adds them to stock.
 export function PurchaseOrdersPanel() {
   const { data, ledger, productsById } = useApp();
@@ -31,7 +31,7 @@ export function PurchaseOrdersPanel() {
         <button className="btn btn-sm btn-primary" onClick={() => setEdit({})}><Icon name="plus" size={14} />New purchase order</button>
       </div>
     </div>
-    {list.length === 0 ? <Empty icon="box">{show === 'open' ? 'Nothing on order. Create a purchase order when you order from BW — it shows as "On order" until you mark it received.' : 'No purchase orders yet.'}</Empty> :
+    {list.length === 0 ? <Empty icon="box">{show === 'open' ? 'Nothing on order. Create a purchase order when you order from BW — it shows as "On PO" until you mark it received.' : 'No purchase orders yet.'}</Empty> :
       <div className="table-wrap"><table className="freeze">
         <thead><tr><th>PO</th><th>Ordered</th><th className="hide-sm">Expected</th><th>Products</th><th>Status</th><th className="num hide-sm">Cost</th><th></th></tr></thead>
         <tbody>{list.map(po => { const rec = ledger.poReceived(po.id); const ord = lines(po.products).reduce((s, [, q]) => s + q, 0); const got = lines(po.products).reduce((s, [p, q]) => s + Math.min(q, num(rec[p])), 0);
@@ -72,7 +72,7 @@ export function POModal({ po, prefill, onClose, onReceive }) {
     if (thenReceive) onReceive({ ...(po || {}), id, products: clean, number: po?.number }); else onClose();
   };
 
-  return <Modal size="wide" title={po ? `${po.number}` : 'New purchase order'} subtitle={po ? <POStatus s={status} /> : 'Stock you\'re ordering — counts as "On order" until received'} onClose={onClose}
+  return <Modal size="wide" title={po ? `${po.number}` : 'New purchase order'} subtitle={po ? <POStatus s={status} /> : 'Stock you\'re ordering — counts as "On PO" until received'} onClose={onClose}
     footer={<>
       {po && !anyReceived && <button className="btn btn-ghost" style={{ color: 'var(--danger)' }} onClick={() => { if (confirm(`Delete ${po.number}?`)) { deletePO(po.id); onClose(); } }}><Icon name="trash" size={15} />Delete</button>}
       {po && anyReceived && status === 'partial' && <button className="btn btn-ghost" onClick={() => { if (confirm('Cancel the rest of this order? What was already received stays in stock.')) { savePO({ ...po, cancelled: true, cancelledAt: today() }); onClose(); } }}>Cancel remainder</button>}

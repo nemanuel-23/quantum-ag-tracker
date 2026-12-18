@@ -276,3 +276,4 @@ tbody tr:hover td{background:#f8fafc}
 }
 
 .mini{border-collapse:collapse;width:100%;max-width:520px}.mini th,.mini td{padding:4px 12px 4px 0;text-align:left;font-size:13px}.mini th{color:var(--text-2);font-weight:600}.mini .num{text-align:right}
+.tote-sub{white-space:nowrap;font-weight:400;line-height:1.35;margin-top:1px}
