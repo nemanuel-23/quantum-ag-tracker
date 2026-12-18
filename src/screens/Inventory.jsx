@@ -6,6 +6,7 @@ import { productMovements } from '../lib/ledger.js';
 import { fmt, fmtDate, num, today, matches, productDisplayName, round, lines } from '../lib/util.js';
 import { OrderModal } from './OrderModal.jsx';
 import { PurchaseOrdersPanel } from './PurchaseOrders.jsx';
+import { OrderPlannerPanel } from './OrderPlanner.jsx';
 
 // "Active" = in stock, owed, or moved this fiscal year — so after a season-start count the
 // list shows what you actually have, not every product ever touched.
@@ -46,8 +47,9 @@ export default function Inventory({ onNavigate }) {
     <div className="seg" style={{ marginBottom: 12 }}>
       <button className={tab === 'stock' ? 'on' : ''} onClick={() => setTab('stock')}><Icon name="inventory" size={15} />Stock</button>
       <button className={tab === 'po' ? 'on' : ''} onClick={() => setTab('po')}><Icon name="box" size={15} />Purchase orders{openPOs ? ` (${openPOs} open)` : ''}</button>
+      <button className={tab === 'plan' ? 'on' : ''} onClick={() => setTab('plan')}><Icon name="list" size={15} />Order planner</button>
     </div>
-    {tab === 'po' ? <PurchaseOrdersPanel /> : <>
+    {tab === 'plan' ? <OrderPlannerPanel /> : tab === 'po' ? <PurchaseOrdersPanel /> : <>
     <div className="note" style={{ marginBottom: 14 }}>
       <b>On hand</b> = in the shed now (received + returned − delivered) · <b>Owed</b> = still due on open orders, any year · <b>Available</b> = on hand − owed, what you can still sell · <b>On order</b> = ordered from BW, not received yet.
     </div>

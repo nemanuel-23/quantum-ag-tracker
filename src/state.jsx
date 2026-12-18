@@ -4,7 +4,7 @@ import { buildLedger, equipmentSummary, orderValue } from './lib/ledger.js';
 import { SyncEngine } from './lib/sync.js';
 import { uid, num, today, getFiscalYear, getAvailableYears, productDisplayName, byName, lines, round } from './lib/util.js';
 
-const AppContext = createContext(null);
+export const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
 
 const LOCAL_KEY = 'qat_data_v7';

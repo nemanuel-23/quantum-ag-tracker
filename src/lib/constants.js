@@ -1,4 +1,4 @@
-export const APP_VERSION = '7.1';
+export const APP_VERSION = '7.2';
 
 export const DEFAULT_PRODUCTS = [
   {id:"401-25",name:"401",packaging:"2.5 Gal",price:77},{id:"meltdown-25",name:"Meltdown",packaging:"2.5 Gal",price:58},{id:"meltdown-tote",name:"Meltdown",packaging:"Tote",price:55.5},

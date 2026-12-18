@@ -50,14 +50,14 @@ export function PurchaseOrdersPanel() {
 }
 const poCost = po => lines(po.products).reduce((s, [p, q]) => s + q * num(po.costs?.[p]), 0);
 
-function POModal({ po, onClose, onReceive }) {
+export function POModal({ po, prefill, onClose, onReceive }) {
   const { productsAZ, ledger, savePO, deletePO, data } = useApp();
   const [date, setDate] = useState(po?.date || today());
   const [expected, setExpected] = useState(po?.expected || '');
   const [supplier, setSupplier] = useState(po?.supplier || 'BW Fusion');
   const [ref, setRef] = useState(po?.ref || '');
-  const [notes, setNotes] = useState(po?.notes || '');
-  const [products, setProducts] = useState(() => ({ ...(po?.products || {}) }));
+  const [notes, setNotes] = useState(po?.notes || prefill?.notes || '');
+  const [products, setProducts] = useState(() => ({ ...(po?.products || prefill?.products || {}) }));
   const [costs, setCosts] = useState(() => ({ ...(po?.costs || {}) }));
   const [err, setErr] = useState(null);
   const received = po ? ledger.poReceived(po.id) : {};

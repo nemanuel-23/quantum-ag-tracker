@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node test/sync.test.mjs && node test/ledger.test.mjs",
     "build": "node build/build.mjs",
-    "build:local": "node build/build.mjs --local"
+    "build:local": "node build/build.mjs --local",
+    "test:planner": "node test/planner.test.mjs && node test/planner-ui.test.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

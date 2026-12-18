@@ -9,6 +9,45 @@ Claude reads the top entry at the start of each session to catch up.
 
 ---
 
+## Session 4f — 2026-12-18 · Order planner (v7.2), Boron PO line removed
+
+**Data (done in the live app, Inventory → Purchase orders)**
+- PO-2027-001: removed the Boron 7% Tote line (1,590 gal) — it was never actually ordered from BW. Remaining lines unchanged:
+  BioCast Max Tote 2,120, Amino Tote 1,590, HF12 Tote 1,060, Relax Rx 2.5 Gal 180 (received).
+
+**App v7.2 (preview build — NOT live yet)**
+- New Inventory tab **Order planner** (`src/screens/OrderPlanner.jsx`, logic in `src/lib/planner.js`).
+  Owed on open orders (ledger `orderOwed`, any year, closed orders ignored) − on hand − on PO → what to buy.
+  Totes: customers in a group (Webster Ag, Mensik — from Customers → groups) are combined; each piece becomes
+  full totes (265) + remainder. Remainder ≥ 100 gal = partial tote (arrives weighed out); < 100 gal = weighed in
+  house from leftover stock, pooled into one ≥100 gal partial if gallons must be bought. Jugs/units shown as shortages
+  (2.5-gal jugs also as a jug count). Settings: tote size, min partial, "top off partials from leftover stock"
+  (stored on the device). Buttons: **Copy list**, **Create PO from plan** (opens the normal PO form pre-filled).
+- `POModal` exported and takes an optional `prefill`; `AppContext` exported (tests).
+- Tests: `npm run test:planner` — planner math 19, planner + screen render on the Dec 18 scenario 18. Existing
+  sync/ledger suites need `fixtures/data.json`, which isn't on this machine, so they were not re-run.
+
+**Open items**
+- Nick: run `7 - Deploy v7 Preview.command`, check Inventory → Order planner at /preview/, then `8 - Go Live v7.command`.
+- New PO still to be created for the shortfalls (Dec 18 numbers: Boron 780, BioCast Max 917.5, Relax Rx 836, Zinc 9% 365,
+  Moly 10% 178, HF12 100 gal; jugs 401 45, BioCast Max 2.5 26, Amino 2.5 10; Defend FC 8, FS 9).
+- Amino Tote PO (1,590) exceeds the net need by ~844 gal — Nick to decide whether to keep.
+
+---
+
+## Session 4e — 2026-12-11 · BW early-order invoicing, BioCast archived
+
+**Data (Neon; changes logged in `record_history`)**
+- Orders marked invoiced (`invoiced: true`, `invoicedAt`, new `qboInvoice` field):
+  Tyler Mensik 12/7 → QBO #1377, Dan Mensik 12/7 → #1378 (both 12% early order discount);
+  DJ Mottl 12/10 → #1379 (12% discount); Nick Emanuel 12/10 → #1380 (billed to Charles Emanuel & Sons
+  at 2027 dealer cost, 0% financing); Tom Sobota 12/11 → #1381 (0% financing).
+- Tom Sobota order: line corrected from `biocast-25` (old BioCast, $52) to `biocast-max-25` (BioCast Max 2.5 Gal, $94.50).
+- Archived `biocast-25` and `biocast-tote` (old non-Max BioCast, not on the 2027 list; no orders, stock or POs used them).
+  They no longer appear in product pickers. Restore via Settings → Products → Show archived.
+
+---
+
 ## Session 4d — 2026-12-07 · Archive 13 old products, go-live script
 
 **Data (Neon; backup table `records_backup_20261207_archive`)**
